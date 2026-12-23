@@ -11,13 +11,64 @@
 <meta name="apple-mobile-web-app-title" content="Ocorrências viárias">
 <meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#1e1e1c">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="preload" href="/icons/ti.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
+/* ICONES-INICIO (gerado por ferramentas/gerar-icones.py) */
+@font-face{font-family:'tabler-icons';src:url('/icons/ti.woff2') format('woff2');font-display:block}
+.ti{font-family:'tabler-icons'!important;font-style:normal;font-weight:400;line-height:1;text-transform:none;-webkit-font-smoothing:antialiased}
+.ti-alert-circle:before{content:"\ea05"}
+.ti-alert-triangle:before{content:"\ea06"}
+.ti-arrows-transfer-down:before{content:"\f2cc"}
+.ti-brand-google-maps:before{content:"\fa4f"}
+.ti-building:before{content:"\ea4f"}
+.ti-calendar-check:before{content:"\f824"}
+.ti-camera:before{content:"\ea54"}
+.ti-camera-check:before{content:"\f835"}
+.ti-camera-plus:before{content:"\ec3b"}
+.ti-check:before{content:"\ea5e"}
+.ti-circle:before{content:"\ea6b"}
+.ti-circle-check:before{content:"\ea67"}
+.ti-circle-dashed:before{content:"\ed27"}
+.ti-clipboard-text:before{content:"\f089"}
+.ti-clock:before{content:"\ea70"}
+.ti-crosshair:before{content:"\ec3e"}
+.ti-current-location:before{content:"\ecef"}
+.ti-download:before{content:"\ea96"}
+.ti-hand-finger:before{content:"\ee94"}
+.ti-info-circle:before{content:"\eac5"}
+.ti-layout-dashboard:before{content:"\f02c"}
+.ti-loader:before{content:"\eca3"}
+.ti-lock:before{content:"\eae2"}
+.ti-login:before{content:"\eba7"}
+.ti-logout:before{content:"\eba8"}
+.ti-map:before{content:"\eae9"}
+.ti-map-2:before{content:"\eae7"}
+.ti-map-pin:before{content:"\eae8"}
+.ti-map-pin-2:before{content:"\fc48"}
+.ti-map-pin-off:before{content:"\ecf3"}
+.ti-map-pin-plus:before{content:"\f956"}
+.ti-photo:before{content:"\eb0a"}
+.ti-plus:before{content:"\eb0b"}
+.ti-road:before{content:"\f018"}
+.ti-road-off:before{content:"\f191"}
+.ti-rotate-clockwise:before{content:"\eb15"}
+.ti-search:before{content:"\eb1c"}
+.ti-send:before{content:"\eb1e"}
+.ti-settings:before{content:"\eb20"}
+.ti-share-2:before{content:"\f799"}
+.ti-shield-lock:before{content:"\ed58"}
+.ti-star:before{content:"\eb2e"}
+.ti-tool:before{content:"\eb40"}
+.ti-trash:before{content:"\eb41"}
+.ti-trending-down:before{content:"\eb42"}
+.ti-trending-up:before{content:"\eb43"}
+.ti-user:before{content:"\eb4d"}
+/* ICONES-FIM */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
   --bg0:#fff;--bg1:#f5f4f0;--bg2:#eeede8;
-  --tx0:#1c1c1a;--tx1:#6b6a64;--tx2:#9c9a92;
+  --tx0:#1c1c1a;--tx1:#6b6a64;--tx2:#706e67;
   --bd0:rgba(0,0,0,.08);--bd1:rgba(0,0,0,.15);--bd2:rgba(0,0,0,.28);
   --ci:#185FA5;--bgi:#E6F1FB;--bdi:rgba(55,138,221,.4);
   --cs:#0F6E56;--bgs:#E1F5EE;--bds:rgba(29,158,117,.4);
@@ -32,7 +83,7 @@
 }
 @media(prefers-color-scheme:dark){:root{
   --bg0:#1e1e1c;--bg1:#272724;--bg2:#2e2e2b;
-  --tx0:#e2e0d8;--tx1:#9c9a92;--tx2:#6b6a64;
+  --tx0:#e2e0d8;--tx1:#a8a69e;--tx2:#918f87;
   --bd0:rgba(255,255,255,.07);--bd1:rgba(255,255,255,.13);--bd2:rgba(255,255,255,.24);
   --ci:#7DB8F0;--bgi:rgba(55,138,221,.13);--bdi:rgba(55,138,221,.35);
   --cs:#55C9A0;--bgs:rgba(29,158,117,.13);--bds:rgba(29,158,117,.35);
@@ -114,6 +165,11 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
   .mapa-toolbar .btn-nova-denuncia,.mapa-toolbar .btn-nova-denuncia:hover{right:12px;padding:0 18px;font-size:14px;background:#C23B3B;color:#fff;border-color:#C23B3B}
   .mapa-toolbar .btn-nova-denuncia.ativo{display:none}
 }
+/* Lista: busca */
+.busca{display:flex;align-items:center;gap:8px;border:.5px solid var(--bd1);border-radius:var(--r2);background:var(--bg1);padding:0 12px;margin-bottom:10px;color:var(--tx1)}
+.busca:focus-within{border-color:var(--ci);box-shadow:0 0 0 3px rgba(55,138,221,.12)}
+.busca input{flex:1;min-width:0;border:none;outline:none;background:transparent;color:var(--tx0);font:inherit;font-size:13px;padding:10px 0}
+.lista-vazia{text-align:center;padding:24px;color:var(--tx1);font-size:13px}
 /* Textos próprios para toque e para mouse */
 .so-toque{display:none}
 @media(pointer:coarse){.so-toque{display:inline}.so-mouse{display:none}}
@@ -272,7 +328,7 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
 .popup-tipo{font-size:13px;font-weight:500;color:#1c1c1a}
 .popup-body{font-size:12px;color:#6b6a64;line-height:1.5;margin-bottom:10px}
 .popup-addr{font-size:12px;font-weight:500;color:#1c1c1a;margin-bottom:4px;display:flex;align-items:center;gap:5px}
-.popup-meta{font-size:11px;color:#9c9a92;margin-bottom:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.popup-meta{font-size:11px;color:#6b6a64;margin-bottom:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .popup-foto{width:100%;height:130px;border-radius:6px;margin-bottom:10px;background-size:cover;background-position:center;background-color:#eee;display:none;position:relative;overflow:hidden}
 /* Ícone de lupa sobre a foto para indicar que é clicável */
 .popup-foto::after{content:"🔍";position:absolute;bottom:6px;right:8px;font-size:16px;opacity:.85;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -280,7 +336,8 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
 .popup-btn{flex:1;padding:7px 0;border-radius:6px;border:.5px solid rgba(0,0,0,.15);font-size:12px;font-weight:500;cursor:pointer;background:transparent;color:#1c1c1a;display:flex;align-items:center;justify-content:center;gap:5px}
 .popup-btn.primary{background:#1A6AB8;color:#fff;border-color:transparent}
 /* painel lateral */
-.side-panel{position:fixed;top:0;right:-400px;width:360px;height:100vh;background:var(--bg0);border-left:.5px solid var(--bd0);z-index:9000;transition:right .28s cubic-bezier(.4,0,.2,1);overflow-y:auto;box-shadow:-6px 0 24px rgba(0,0,0,.12)}
+.side-panel{position:fixed;top:0;right:-400px;width:360px;height:100vh;background:var(--bg0);border-left:.5px solid var(--bd0);z-index:9000;transition:right .28s cubic-bezier(.4,0,.2,1);overflow-y:auto}
+.side-panel.open{box-shadow:-6px 0 24px rgba(0,0,0,.12)}
 .side-panel.open{right:0}
 .panel-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:8999;display:none;backdrop-filter:blur(1px)}
 .panel-overlay.show{display:block}
@@ -315,6 +372,29 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
   .row2{grid-template-columns:1fr}
   .row2 .full{grid-column:1}
   .side-panel{width:100%;right:-100%}
+}
+
+/* ── TOQUE: alvos de pelo menos 44 px; 16 px nos campos evita o zoom do iPhone ── */
+@media(max-width:560px){
+  .field input,.field select,.field textarea,.coord-paste-input,.busca input,#inp-proto-ant{font-size:16px!important;min-height:44px}
+  .act-btn,.btn-gps,.btn-repo,.coord-paste-btn,.sev-btn,.popup-btn{min-height:44px;font-size:14px}
+  .btn-primary{min-height:50px;font-size:16px}
+  .nav-tabs{padding:0 8px}
+  .tab-btn{height:46px;font-size:13px;padding:0 8px;gap:5px}
+  .btn-login{padding:5px 9px}
+  .type-grid{grid-template-columns:repeat(3,1fr)!important}
+  .type-card{padding:8px 8px 8px 10px}
+  .btn-login,.btn-instalar{min-height:36px}
+  .mapa-chips .chip{min-height:38px;font-size:13px}
+  .panel-close{width:44px;height:44px}
+  .leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px}
+  .linha-check{min-height:44px;font-size:14px!important}
+  .linha-check label{font-size:14px!important;padding:10px 0}
+  .linha-check input{width:20px!important;height:20px;flex-shrink:0}
+  .rmeta,.coord-paste-hint,.stat-lbl,.info-box{font-size:13px}
+  .fotos-grid{flex-wrap:wrap}
+  .photo-hint{flex:1 0 100%}
+  .so-largo{display:none}
 }
 </style>
 </head>
@@ -385,12 +465,12 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       <div>
         <strong>Originado de reparo anterior?</strong><br>
         Este tipo costuma ser consequência de um conserto mal executado.
-        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+        <div class="linha-check" style="display:flex;align-items:center;gap:8px;margin-top:8px">
           <input type="checkbox" id="chk-reparo" onchange="toggleProto(this)" style="width:auto;cursor:pointer">
           <label for="chk-reparo" style="font-size:12px;cursor:pointer;color:var(--cw)">Sim, é resultado de reparo anterior</label>
         </div>
         <div class="proto-wrap" id="proto-wrap">
-          <input id="inp-proto-ant" type="text" placeholder="Nº protocolo anterior (ex: 2024-0045)" style="font-size:12px;border-color:var(--bdw);background:var(--bg0);margin-top:4px">
+          <input id="inp-proto-ant" type="text" placeholder="Nº protocolo anterior (ex: 2026-1223-K7QM)" style="font-size:12px;border-color:var(--bdw);background:var(--bg0);margin-top:4px">
         </div>
       </div>
     </div>
@@ -538,12 +618,12 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       <div class="field"><label>Telefone / WhatsApp (opcional)</label><input id="inp-tel" type="tel" maxlength="30" placeholder="(18) 99999-0000"></div>
       <div class="field"><label>E-mail (opcional)</label><input id="inp-email" type="email" maxlength="120" placeholder="joao@email.com"></div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx1);margin-bottom:10px">
+    <div class="linha-check" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx1);margin-bottom:10px">
       <input type="checkbox" id="anon" style="width:auto;cursor:pointer" onchange="toggleAnonimo(this)">
       <label for="anon" style="cursor:pointer">Denúncia anônima – não enviar meus dados</label>
     </div>
     <div class="info-box" style="margin-bottom:8px"><i class="ti ti-shield-lock"></i> <strong style="color:var(--tx0)">Privacidade:</strong> nome, telefone e e-mail servem só para a equipe da prefeitura entrar em contato sobre esta ocorrência. Eles não aparecem no mapa nem no painel público e só a equipe autorizada tem acesso. As fotos, o local e a descrição ficam públicos: evite fotografar rostos e placas de veículos.</div>
-    <div class="info-box" style="margin-bottom:4px"><i class="ti ti-clock"></i> Ao enviar, aparece na tela um <strong style="color:var(--tx0)">número de protocolo</strong>. Anote-o para acompanhar a ocorrência no mapa.</div>
+    <div class="info-box" style="margin-bottom:4px"><i class="ti ti-clock"></i> Ao enviar, aparece na tela um <strong style="color:var(--tx0)">número de protocolo</strong>. Anote-o para buscar a ocorrência no Painel.</div>
     <button class="btn-primary" id="btn-enviar" onclick="enviarDenuncia()"><i class="ti ti-send"></i> Enviar denúncia</button>
   </div>
 
@@ -623,9 +703,13 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
   </div>
   <div class="card" style="padding-bottom:10px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <div class="sec" style="margin:0">Ocorrências recentes</div>
+      <div class="sec" style="margin:0"><span id="lista-titulo">Ocorrências recentes</span></div>
       <button class="act-btn" style="flex:none;font-size:11px;padding:5px 10px" onclick="go('mapa')"><i class="ti ti-map"></i> Ver no mapa</button>
     </div>
+    <label class="busca">
+      <i class="ti ti-search" aria-hidden="true"></i>
+      <input id="inp-busca" type="search" placeholder="Protocolo, rua ou bairro" aria-label="Buscar por protocolo, rua ou bairro" autocomplete="off" oninput="renderLista()">
+    </label>
     <div class="report-list" id="painel-lista">
       <div style="text-align:center;padding:24px;color:var(--tx1);font-size:13px"><i class="ti ti-loader" style="animation:spin 1s linear infinite"></i> Carregando…</div>
     </div>
@@ -645,7 +729,7 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       <div class="field"><label>Data</label><input id="res-data" type="date"></div>
       <div class="field"><label>Hora</label><input id="res-hora" type="time"></div>
       <div class="field full"><label>Responsável</label>
-        <select id="res-empresa"><option value="">— Selecionar —</option><option>Construtora Exemplo Ltda</option><option>Equipe interna – Obras</option><option>Construtora ABC Ltda</option></select>
+        <input id="res-empresa" type="text" list="lista-empresas" maxlength="80" placeholder="Nome da empresa ou equipe">
       </div>
     </div>
   </div>
@@ -731,6 +815,15 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       <div class="sec" style="margin-bottom:6px">Descrição</div>
       <div id="p-desc" style="font-size:13px;color:var(--tx1);line-height:1.6"></div>
     </div>
+    <div class="panel-sec" id="p-reparo" style="display:none">
+      <div class="sec" style="margin-bottom:10px">Reparo realizado</div>
+      <div id="p-foto-res" style="height:140px;border-radius:var(--r2);background:var(--bg1);margin-bottom:10px;background-size:cover;background-position:center"></div>
+      <table class="info-table">
+        <tr><td class="ik">Data</td><td class="iv" id="p-res-data"></td></tr>
+        <tr><td class="ik">Responsável</td><td class="iv" id="p-res-empresa"></td></tr>
+        <tr><td class="ik">Avaliação</td><td class="iv" id="p-res-aval"></td></tr>
+      </table>
+    </div>
     <div class="panel-sec so-equipe" id="p-edit">
       <div class="sec" style="margin-bottom:10px">Atualizar status</div>
       <div class="field" style="margin-bottom:10px">
@@ -744,7 +837,7 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       </div>
       <div class="field" style="margin-bottom:10px">
         <label>Empresa responsável</label>
-        <select id="p-sel-empresa"><option value="">— Selecionar —</option><option>Construtora Exemplo Ltda</option><option>Equipe interna – Obras</option><option>Construtora ABC Ltda</option></select>
+        <input id="p-sel-empresa" type="text" list="lista-empresas" maxlength="80" placeholder="Nome da empresa ou equipe">
       </div>
       <div class="field" style="margin-bottom:12px">
         <label>Observação</label>
@@ -766,6 +859,9 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
     </div>
   </div>
 </aside>
+
+<!-- Sugestões de responsável: nomes já usados em outras ocorrências -->
+<datalist id="lista-empresas"></datalist>
 
 <div id="toast"></div>
 
@@ -883,6 +979,8 @@ function dataLocalISO(d) {
 const LTIPO   = {buraco:'Buraco',afunda:'Afundamento',protu:'Protuberância'};
 const LSTATUS = {pendente:'Pendente',execucao:'Em execução',resolvido:'Resolvido',qualidade:'Qualidade'};
 const BSTATUS = {pendente:'b-pend',execucao:'b-prog',resolvido:'b-done',qualidade:'b-qual'};
+const LVIA    = {pista:'Pista de rolamento',acostamento:'Acostamento',calcada:'Calçada',ciclovia:'Ciclovia'};
+const LAVAL   = {adequado:'Reparo adequado',provisorio:'Reparo provisório',ressalvas:'Reparo com ressalvas'};
 const GRAV    = {alta:'🔴 Alta',media:'🟡 Média',baixa:'🟢 Baixa'};
 const CORT    = {buraco:'#D94646',afunda:'#D88A10',protu:'#2E7EC4'};
 const CORD    = {pendente:'#D88A10',execucao:'#1A6AB8',resolvido:'#0F6E56',qualidade:'#7F77DD'};
@@ -934,7 +1032,7 @@ async function atualizarSessao(user) {
     _unsubEquipe = [ouvir('denunciantes', DEN), ouvir('notasEquipe', NOTAS)];
   }
   document.body.classList.toggle('is-equipe', EQUIPE);
-  document.getElementById('btn-login-txt').textContent = EQUIPE ? `Sair (${user.email})` : 'Equipe';
+  document.getElementById('btn-login-txt').innerHTML = EQUIPE ? `Sair <span class="so-largo">(${esc(user.email)})</span>` : 'Equipe';
   document.getElementById('btn-login').querySelector('i').className = EQUIPE ? 'ti ti-logout' : 'ti ti-lock';
   if (!EQUIPE) {
     fecharPainel();
@@ -1254,7 +1352,7 @@ async function enviarDenuncia() {
     await batch.commit();
 
     ocultarLoading();
-    alert(`✅ Denúncia enviada!\n\nProtocolo: ${protocolo}\nAguarde retorno da prefeitura.`);
+    alert(`✅ Denúncia enviada!\n\nProtocolo: ${protocolo}\nUse esse número na busca do Painel para acompanhar.\nAguarde retorno da prefeitura.`);
     resetarFormulario();
 
   } catch (e) {
@@ -1266,11 +1364,12 @@ async function enviarDenuncia() {
   }
 }
 
+/* Ano, mês/dia e 4 caracteres sorteados (sem 0/O e 1/I/L, que se confundem): 2026-1223-K7QM */
 function gerarProtocolo() {
   const d = new Date();
-  const ano = d.getFullYear();
-  const seq = String(d.getTime()).slice(-5);
-  return `${ano}-${seq}`;
+  const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const fim = [...crypto.getRandomValues(new Uint8Array(4))].map(b => letras[b % letras.length]).join('');
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${fim}`;
 }
 
 function resetarFormulario() {
@@ -1333,12 +1432,34 @@ function atualizarPainel() {
   document.getElementById('cnt-afunda').textContent = afundas;
   document.getElementById('cnt-protu').textContent  = protus;
 
-  const lista = document.getElementById('painel-lista');
-  if (OCS.length === 0) {
-    lista.innerHTML = '<div style="text-align:center;padding:24px;color:var(--tx1);font-size:13px">Nenhuma ocorrência registrada ainda.</div>';
+  document.getElementById('lista-empresas').innerHTML =
+    [...new Set(OCS.map(o => o.empresa).filter(Boolean))].sort().map(e => `<option value="${esc(e)}">`).join('');
+  renderLista();
+}
+
+/* Sem busca: as 15 mais recentes. Com busca: até 50 que contenham todas as palavras,
+   sem diferenciar acento, maiúscula nem os traços do protocolo */
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function renderLista() {
+  const lista  = document.getElementById('painel-lista');
+  const titulo = document.getElementById('lista-titulo');
+  const termos = semAcento(document.getElementById('inp-busca').value).replace(/[#,]/g, ' ').split(/\s+/).filter(Boolean);
+  let itens = OCS.slice(0, 15);
+  titulo.textContent = 'Ocorrências recentes';
+  if (termos.length) {
+    const achadas = OCS.filter(o => {
+      const proto = semAcento(o.protocolo || o._docId.slice(-6));
+      const texto = [proto, proto.replace(/-/g, ''), semAcento(o.endereco), semAcento(LTIPO[o.tipo])].join(' ');
+      return termos.every(t => texto.includes(t));
+    });
+    itens = achadas.slice(0, 50);
+    titulo.textContent = achadas.length === 1 ? '1 encontrada' : `${achadas.length} encontradas`;
+  }
+  if (!itens.length) {
+    lista.innerHTML = `<div class="lista-vazia">${termos.length ? 'Nada encontrado. Confira o número ou tente o nome da rua.' : 'Nenhuma ocorrência registrada ainda.'}</div>`;
     return;
   }
-  lista.innerHTML = OCS.slice(0, 15).map(oc => {
+  lista.innerHTML = itens.map(oc => {
     const fotos = oc.fotos && oc.fotos.length ? oc.fotos : null;
     const thumb = fotos
       ? `<div class="rphoto foto-clicavel" data-acao="fotos" style="background-image:${esc(cssUrl(fotos[0]))}"></div>`
@@ -1631,7 +1752,7 @@ function obterLocUsuario() {
           <div style="position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#1A6AB8;border:2.5px solid white;box-shadow:0 2px 4px rgba(0,0,0,.3)"></div>
         </div>`, iconSize:[22,22], iconAnchor:[11,11]})
     }).addTo(mG);
-    mrkUser.bindPopup(`<div style="padding:8px;font-size:12px;font-family:inherit"><strong>Você está aqui</strong><br><span style="color:#9c9a92;font-size:11px">${lat.toFixed(8)}, ${lng.toFixed(8)}</span></div>`);
+    mrkUser.bindPopup(`<div style="padding:8px;font-size:12px;font-family:inherit"><strong>Você está aqui</strong><br><span style="color:#6b6a64;font-size:11px">${lat.toFixed(8)}, ${lng.toFixed(8)}</span></div>`);
     mG.setView([lat,lng], 15);
   }, () => {}, {enableHighAccuracy:true, timeout:10000});
 }
@@ -1664,7 +1785,7 @@ function abrirPainel(docId, editar) {
   document.getElementById('p-coords').textContent = `${(oc.lat||0).toFixed(8)}, ${(oc.lng||0).toFixed(8)}`;
   document.getElementById('p-grav').textContent  = GRAV[oc.gravidade] || oc.gravidade || '—';
   document.getElementById('p-data').textContent  = oc.data || '—';
-  document.getElementById('p-via').textContent   = oc.tipoVia || '—';
+  document.getElementById('p-via').textContent   = LVIA[oc.tipoVia] || oc.tipoVia || '—';
   document.getElementById('p-desc').textContent  = oc.desc || '—';
   /* Dados restritos: só chegam aqui para a equipe logada (DEN/NOTAS ficam vazios para o público).
      oc.denunciante/telefone/email/observacao só existem em ocorrências ainda não migradas. */
@@ -1689,6 +1810,19 @@ function abrirPainel(docId, editar) {
     fotoEl.classList.remove('foto-clicavel');
     fotoEl.onclick = null;
     fotoEl.innerHTML = '<i class="ti ti-photo" style="font-size:32px;color:var(--tx2)"></i>';
+  }
+
+  /* Reparo: foto e dados gravados em "Registrar resolução" */
+  const temReparo = oc.status === 'resolvido' && !!oc.fotoResolucao;
+  document.getElementById('p-reparo').style.display = temReparo ? '' : 'none';
+  if (temReparo) {
+    const fRes = document.getElementById('p-foto-res');
+    fRes.style.backgroundImage = cssUrl(oc.fotoResolucao);
+    tornarClicavel(fRes, [oc.fotoResolucao], 0);
+    const [d, h] = String(oc.dataResolucao || '').split(' ');
+    document.getElementById('p-res-data').textContent    = d ? `${d.split('-').reverse().join('/')}${h ? ' às ' + h : ''}` : '—';
+    document.getElementById('p-res-empresa').textContent = oc.empresa || '—';
+    document.getElementById('p-res-aval').textContent    = LAVAL[oc.avaliacao] || '—';
   }
 
   document.getElementById('side-panel').classList.add('open');
@@ -1805,6 +1939,7 @@ async function excluirOcorrencia() {
     toast(`🗑️ Ocorrência #${proto} excluída`);
   } catch(e) {
     alert('Erro ao excluir: ' + e.message);
+  } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="ti ti-trash"></i> Excluir ocorrência';
   }

@@ -37,6 +37,8 @@ O endereço antigo do GitHub Pages só redireciona para o novo; ele publica a br
 
 **Aplicativo no celular:** o site pode ser instalado (`manifest.webmanifest` e `icons/`). No Android, pelo botão **Instalar** ou pelo menu do Chrome; no iPhone, em Compartilhar → *Adicionar à Tela de Início*. Precisa de internet para funcionar.
 
+**Ícones:** o site usa uma fonte reduzida (`icons/ti.woff2`) só com os ícones que aparecem nele. Ao usar um ícone novo, rode `python ferramentas/gerar-icones.py` (instruções no próprio arquivo) e faça o commit.
+
 ### 4. Publicar as regras do Firestore
 Publique as regras **depois** que o site novo estiver no ar. As regras recusam o formato antigo de envio (com CPF no documento), então quem estiver com a página velha aberta precisa recarregar.
 
