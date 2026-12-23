@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Ocorrências Viárias",
-  "short_name": "Ocorrências",
+  "name": "Ocorrências viárias",
+  "short_name": "Ocorrências viárias",
   "description": "Mapa e denúncia de buracos, afundamentos e protuberâncias nas vias.",
   "lang": "pt-BR",
   "start_url": "/",
