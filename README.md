@@ -1,7 +1,7 @@
 # ocorrencias-viarias
 Sistema de denúncia de buracos - Presidente Prudente
 
-Site estático (`index.html` = `ocorrencias_viarias.html`) com Firebase Firestore + Auth, fotos no ImgBB e mapa Leaflet.
+Site estático (`index.html` = `ocorrencias_viarias.html`) com Firebase Firestore + Auth e mapa Leaflet, e um programa pequeno no Cloudflare ([`worker/index.js`](worker/index.js)) que recebe as fotos, limita os envios e entrega a lista pública.
 
 ## Como os dados ficam guardados
 
@@ -10,9 +10,23 @@ Site estático (`index.html` = `ocorrencias_viarias.html`) com Firebase Firestor
 | `ocorrencias/{id}` | tipo, local, fotos, status, descrição (**sem dados pessoais**) | todos | público só **cria**, com campos validados; editar e excluir só a equipe |
 | `denunciantes/{id}` | nome, telefone, e-mail de quem denunciou (mesmo `id` da ocorrência) | só a equipe | público cria junto com a ocorrência; denúncia anônima não grava nada |
 | `notasEquipe/{id}` | observações internas | só a equipe | só a equipe |
+| `config/selo` | segredo do selo (campo `segredo`) | ninguém pelo site; só as regras | **só pelo console** |
 | `equipe/{uid}` | lista de quem é da equipe | o próprio usuário | **só pelo console** |
 
 As regras ficam em [`firestore.rules`](firestore.rules). O CPF deixou de ser coletado.
+
+No Cloudflare ficam as fotos (R2, `ocorrencias-viarias`), uma cópia da lista pública e a contagem de envios (D1, `ocorrencias-viarias`; do endereço de internet só fica um resumo, por até 2 dias).
+
+## Proteção contra envios em massa
+- Toda denúncia do público passa por `/api/envio`, que limita a 12 por hora e 40 por dia por conexão, e 400 por dia no total (`LIMITES` em `worker/index.js`). A equipe logada não tem limite.
+- O servidor devolve um **selo** que vale só para aquela denúncia com aquelas fotos. As regras do Firestore recusam denúncia sem selo, então não adianta gravar direto no banco.
+- Limite conhecido: não há verificação "não sou robô". Um ataque vindo de muitas conexões diferentes ainda passa até o teto diário.
+
+## Leitura do banco
+O público recebe a lista de `/api/ocorrencias`, renovada no máximo uma vez por minuto e só com o que mudou. O que a equipe altera aparece para o público em até um minuto. A equipe logada lê direto do Firestore, em tempo real.
+
+## Fundo do mapa
+Ruas do OpenStreetMap (padrão) ou satélite da Esri, pelo botão no canto do mapa. O crédito precisa continuar visível. O OpenStreetMap é mantido por doações e não garante serviço para uso pesado: se o site crescer muito, contrate um provedor de mapas.
 
 ## Implantação (fazer nesta ordem)
 
@@ -57,13 +71,15 @@ As ocorrências gravadas antes desta versão têm nome, CPF, telefone e e-mail *
 2. Vá em **Ocorrências**. Aparece o aviso *"N ocorrência(s) antigas ainda têm dados pessoais…"*. Clique em **Migrar agora**.
 3. Nome, telefone e e-mail vão para `denunciantes`, a observação vai para `notasEquipe`, e o CPF é apagado. Em denúncias que estavam marcadas como anônimas, os dados pessoais são descartados.
 
-### 6. Trocar a chave do ImgBB
-A chave atual está no código público desde o início. Gere uma nova em <https://api.imgbb.com/>, troque `IMGBB_KEY` nos dois HTML e desative a antiga.
+### 6. Ligar o selo (uma vez só)
+1. Rode `.\ferramentas\criar-segredo.ps1`. Ele cria o segredo, publica o site com ele e o copia para a área de transferência.
+2. No Firestore, crie a coleção `config`, documento `selo`, campo `segredo` (string), e cole o valor.
+3. Publique as regras (passo 4).
 
-## Fotos: ImgBB × Firebase Storage
-Por enquanto as fotos continuam no ImgBB. A chave dele precisa ficar no navegador, então qualquer pessoa pode usá-la para subir imagens na conta, mas isso não expõe dados pessoais: as fotos já são públicas. As regras só aceitam links `https://i.ibb.co/…`.
+Entre o passo 1 e o 3, as denúncias são recusadas. Para trocar o segredo, repita os passos 1 e 2.
 
-Migrar para o **Firebase Storage** permitiria regras próprias (público só envia imagem de até ~2 MB, só a equipe apaga) e acabaria com a chave exposta. Mas o Storage exige o plano **Blaze** (pago por uso, com cota gratuita). Se o plano for ativado, a migração é: criar o bucket, escrever `storage.rules` e trocar `uploadFoto()`. As fotos antigas podem continuar no ImgBB.
+## Fotos antigas
+As fotos anteriores à etapa 3 continuam no ImgBB e não são apagadas junto com a ocorrência. A chave do ImgBB saiu do código, mas segue no histórico do GitHub: desative-a em <https://api.imgbb.com/>.
 
 ## Testes (local, sem tocar na produção)
 Exigem Node.js 18+ e Java 21+ (para o emulador do Firebase).
@@ -81,7 +97,7 @@ Em outro terminal:
 ```bash
 cd tests && node seed-emulador.mjs
 ```
-```bash
-npx http-server -p 5500 -c-1 .
+```powershell
+.\tests\local.ps1
 ```
-Depois abra <http://localhost:5500/?emulador>. Com `?emulador` em `localhost`, o site usa o Firestore e o Auth locais e **não** envia fotos ao ImgBB. O login de teste da equipe está em `tests/seed-emulador.mjs`.
+Depois abra <http://127.0.0.1:8787/?emulador>. O banco, o login, as fotos e a contagem são todos locais. O login de teste da equipe está em `tests/seed-emulador.mjs`.

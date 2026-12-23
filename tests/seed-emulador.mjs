@@ -9,7 +9,7 @@
  */
 const PROJETO = 'ocorrencias-viarias';
 const AUTH = 'http://127.0.0.1:9099';
-const FS = `http://127.0.0.1:8080/v1/projects/${PROJETO}/databases/(default)/documents`;
+const FS = `http://127.0.0.1:${process.env.PORTA_FIRESTORE || 8080}/v1/projects/${PROJETO}/databases/(default)/documents`;
 const ADMIN = { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }; // ignora as regras
 
 async function criarUsuario(email, password) {
@@ -31,6 +31,7 @@ async function gravar(caminho, campos) {
 const uid = await criarUsuario('equipe@teste.local', 'senha-emulador-1');
 await criarUsuario('intruso@teste.local', 'senha-emulador-1'); // logado, mas fora de equipe/
 await gravar(`equipe/${uid}`, { nome: s('Equipe teste') });
+await gravar('config/selo', { segredo: s('segredo-de-teste') }); // o mesmo de worker/teste.env
 
 /* Ocorrência no formato antigo (dados pessoais e CPF no documento público) */
 const agora = { timestampValue: new Date().toISOString() };

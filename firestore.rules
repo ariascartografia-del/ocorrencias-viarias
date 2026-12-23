@@ -8,6 +8,7 @@ rules_version = '2';
  *  denunciantes/{id}  dados pessoais (nome, telefone, e-mail) da ocorrência {id}.
  *                     Público só cria, junto com a ocorrência; só a equipe lê.
  *  notasEquipe/{id}   observações internas da equipe sobre a ocorrência {id}.
+ *  config/selo        campo "segredo", usado só por estas regras. Ninguém lê pelo site.
  *  equipe/{uid}       lista de quem é da equipe. Gerida só pelo console.
  *
  * Deploy: firebase deploy --only firestore:rules   (ver README)
@@ -24,22 +25,23 @@ service cloud.firestore {
       return v is string && v.size() <= max;
     }
 
-    function fotoImgbb(lista, i) {
-      return lista.size() <= i
-        || (lista[i] is string
-            && lista[i].size() <= 300
-            && lista[i].matches('https://i[.]ibb[.]co/[^"\\\\<>]+'));
+    // Selo dado pelo servidor do site (worker/index.js) depois de receber as fotos e
+    // conferir os limites. Vale só para este id com estas fotos.
+    function seloValido(id, d) {
+      return d.selo is string
+        && d.selo == hashing.sha256(id + '|' + d.fotos.join('|') + '|'
+             + get(/databases/$(database)/documents/config/selo).data.segredo).toHexString().lower();
     }
 
-    function ocorrenciaValida(d) {
+    function ocorrenciaValida(id, d) {
       return d.keys().hasOnly([
           'protocolo', 'tipo', 'status', 'lat', 'lng', 'endereco', 'gravidade',
           'dimensao', 'tipoVia', 'fluxo', 'desc', 'anonimo', 'fotos',
           'reparoAnterior', 'protocoloAnterior', 'empresa', 'data',
-          'createdAt', 'updatedAt'])
+          'selo', 'createdAt', 'updatedAt'])
         && d.keys().hasAll([
           'protocolo', 'tipo', 'status', 'lat', 'lng', 'gravidade', 'anonimo',
-          'fotos', 'createdAt', 'updatedAt'])
+          'fotos', 'selo', 'createdAt', 'updatedAt'])
         && textoAte(d.protocolo, 20)
         && d.tipo in ['buraco', 'afunda', 'protu']
         && d.status == 'pendente'
@@ -53,18 +55,18 @@ service cloud.firestore {
         && textoAte(d.get('desc', ''), 2000)
         && d.anonimo is bool
         && d.fotos is list && d.fotos.size() >= 1 && d.fotos.size() <= 3
-        && fotoImgbb(d.fotos, 0) && fotoImgbb(d.fotos, 1) && fotoImgbb(d.fotos, 2)
         && d.get('reparoAnterior', false) is bool
         && textoAte(d.get('protocoloAnterior', ''), 30)
         && d.get('empresa', '') == ''
         && textoAte(d.get('data', ''), 20)
         && d.createdAt == request.time
-        && d.updatedAt == request.time;
+        && d.updatedAt == request.time
+        && seloValido(id, d);
     }
 
     match /ocorrencias/{id} {
       allow read: if true;
-      allow create: if isEquipe() || ocorrenciaValida(request.resource.data);
+      allow create: if isEquipe() || ocorrenciaValida(id, request.resource.data);
       allow update, delete: if isEquipe();
     }
 
@@ -85,6 +87,10 @@ service cloud.firestore {
 
     match /notasEquipe/{id} {
       allow read, write: if isEquipe();
+    }
+
+    match /config/{doc} {
+      allow read, write: if false;
     }
 
     match /equipe/{uid} {

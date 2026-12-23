@@ -1,11 +1,20 @@
-// Publicação no Cloudflare (Workers com arquivos estáticos).
+// Publicação no Cloudflare: arquivos estáticos + programa em worker/index.js.
 // Não rode "wrangler deploy" direto: use publicar.ps1, que separa só os
 // arquivos do site (do último commit) e informa a pasta ao wrangler.
 {
   "$schema": "https://unpkg.com/wrangler@4.151.1/config-schema.json",
   "name": "ocorrencias-viarias",
-  "compatibility_date": "2026-11-27",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-19",
   "workers_dev": true,
   "preview_urls": true,
-  "routes": [{ "pattern": "ocorrencias.ariascartografia.com.br", "custom_domain": true }]
+  "routes": [{ "pattern": "ocorrencias.ariascartografia.com.br", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "vars": {
+    "SITE": "https://ocorrencias.ariascartografia.com.br",
+    "FIRESTORE": "https://firestore.googleapis.com/v1/projects/ocorrencias-viarias/databases/(default)/documents"
+  },
+  "r2_buckets": [{ "binding": "FOTOS", "bucket_name": "ocorrencias-viarias" }],
+  "d1_databases": [{ "binding": "USO", "database_name": "ocorrencias-viarias", "database_id": "29828d91-776e-4f85-941e-45268d39ef8f" }]
+  // Segredo (não fica aqui): SEGREDO_SELO, igual ao campo "segredo" de config/selo no Firestore
 }

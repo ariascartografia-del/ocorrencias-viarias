@@ -5,6 +5,7 @@
  *   cd tests && npm install && npm test
  */
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { test, before, after, beforeEach } from 'node:test';
 import {
   initializeTestEnvironment, assertSucceeds, assertFails,
@@ -16,6 +17,9 @@ import {
 
 let env;
 const EQUIPE_UID = 'func1';
+const SEGREDO = 'segredo-de-teste';
+const selo = (id, fotos) => createHash('sha256').update(`${id}|${fotos.join('|')}|${SEGREDO}`).digest('hex');
+const FOTO = 'https://ocorrencias.ariascartografia.com.br/fotos/2026-12/a.jpg';
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -30,6 +34,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'equipe', EQUIPE_UID), { nome: 'Funcionário' });
+    await setDoc(doc(db, 'config', 'selo'), { segredo: SEGREDO });
     await setDoc(doc(db, 'ocorrencias', 'existente'), { ...ocorrencia(), createdAt: new Date(), updatedAt: new Date() });
     await setDoc(doc(db, 'denunciantes', 'existente'), { nome: 'Maria', telefone: '1899', email: 'm@x.com' });
   });
@@ -44,7 +49,7 @@ function ocorrencia(extra = {}) {
     protocolo: '2026-12345', tipo: 'buraco', status: 'pendente',
     lat: -22.12, lng: -51.38, endereco: 'Rua X, Centro', gravidade: 'media',
     dimensao: 'pequeno', tipoVia: 'pista', fluxo: 'alto', desc: 'Buraco grande',
-    anonimo: false, fotos: ['https://i.ibb.co/abc/foto.jpg'],
+    anonimo: false, fotos: [FOTO],
     reparoAnterior: false, protocoloAnterior: '', empresa: '', data: '15/10/2026',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     ...extra,
@@ -54,7 +59,7 @@ function ocorrencia(extra = {}) {
 /* Envio igual ao do site: ocorrência + dados pessoais no mesmo batch */
 function envio(db, id, oc, den) {
   const b = writeBatch(db);
-  b.set(doc(db, 'ocorrencias', id), oc);
+  b.set(doc(db, 'ocorrencias', id), { selo: selo(id, oc.fotos), ...oc });
   if (den) b.set(doc(db, 'denunciantes', id), { createdAt: serverTimestamp(), ...den });
   return b.commit();
 }
@@ -108,13 +113,28 @@ test('validação de campos da ocorrência', async () => {
   await assertFails(envio(db, 'v1', ocorrencia({ status: 'resolvido' })));
   await assertFails(envio(db, 'v2', ocorrencia({ tipo: 'outro' })));
   await assertFails(envio(db, 'v3', ocorrencia({ fotos: [] })));
-  await assertFails(envio(db, 'v4', ocorrencia({ fotos: ['https://evil.com/x.jpg'] })));
-  await assertFails(envio(db, 'v5', ocorrencia({ fotos: ['https://i.ibb.co/a.jpg', 'javascript:alert(1)'] })));
   await assertFails(envio(db, 'v6', ocorrencia({ empresa: 'Construtora' })));
   await assertFails(envio(db, 'v7', ocorrencia({ desc: 'x'.repeat(2001) })));
   await assertFails(envio(db, 'v8', ocorrencia({ lat: 'abc' })));
   await assertFails(envio(db, 'v9', ocorrencia({ createdAt: new Date(2020, 0, 1) })));
   await assertFails(envio(db, 'v10', ocorrencia({ fotoResolucao: 'https://i.ibb.co/a.jpg' })));
+});
+
+/* ── Selo do servidor ── */
+test('público só cria com o selo certo para o id e as fotos', async () => {
+  const db = publico();
+  await assertSucceeds(envio(db, 's0', ocorrencia({ fotos: [FOTO, FOTO + '2', FOTO + '3'] })));
+  await assertFails(setDoc(doc(db, 'ocorrencias', 's1'), ocorrencia()));                               // sem selo
+  await assertFails(envio(db, 's2', ocorrencia({ selo: 'a'.repeat(64) })));                            // inventado
+  await assertFails(envio(db, 's3', ocorrencia({ selo: selo('s0', [FOTO]) })));                        // de outra denúncia
+  await assertFails(envio(db, 's4', ocorrencia({ fotos: ['https://evil.com/x.jpg'], selo: selo('s4', [FOTO]) }))); // fotos trocadas
+  await assertFails(envio(db, 's5', ocorrencia({ fotos: [1], selo: selo('s5', [FOTO]) })));
+});
+test('ninguém lê nem grava o segredo do selo', async () => {
+  for (const db of [publico(), intruso(), equipe()]) {
+    await assertFails(getDoc(doc(db, 'config', 'selo')));
+    await assertFails(setDoc(doc(db, 'config', 'selo'), { segredo: 'x' }));
+  }
 });
 
 /* ── Alterações ── */
