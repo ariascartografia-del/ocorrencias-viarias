@@ -1,0 +1,11 @@
+// Publicação no Cloudflare (Workers com arquivos estáticos).
+// Não rode "wrangler deploy" direto: use publicar.ps1, que separa só os
+// arquivos do site (do último commit) e informa a pasta ao wrangler.
+{
+  "$schema": "https://unpkg.com/wrangler@4.151.1/config-schema.json",
+  "name": "ocorrencias-viarias",
+  "compatibility_date": "2026-11-27",
+  "workers_dev": true,
+  "preview_urls": true,
+  "routes": [{ "pattern": "ocorrencias.ariascartografia.com.br", "custom_domain": true }]
+}
