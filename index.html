@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ocorrências Viárias</title>
+<!-- Aplicativo instalável -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Ocorrências">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#1e1e1c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -63,13 +70,17 @@ body:not(.is-equipe) .so-equipe{display:none !important}
   .nav-tabs{padding:0 16px;width:100%;border-top:.5px solid var(--bd0)}
   .tab-btn{height:40px;font-size:12px;padding:0 10px}
 }
+/* ── INSTALAR APLICATIVO ── */
+.btn-instalar{display:none;margin-left:auto;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:4px 10px;border:.5px solid var(--bdi);border-radius:var(--r2);background:var(--bgi);color:var(--ci);cursor:pointer}
+.btn-instalar.show{display:inline-flex}
+.app-title .btn-instalar i{font-size:15px;color:inherit}
+@media(max-width:560px){.app-title{width:100%;margin-right:0}}
 .app-body{max-width:720px;margin:0 auto;padding:20px 16px 60px}
 body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
 .screen{display:none}
 .screen.active{display:block}
 #s-mapa.active{display:flex;flex-direction:column;height:calc(100vh - 52px);padding:0;max-width:100%;width:100%}
-@media(max-width:560px){#s-mapa.active{height:calc(100vh - 90px)}}
-.mapa-wrap{display:flex;flex-direction:column;flex:1;overflow:hidden}
+.mapa-wrap{position:relative;display:flex;flex-direction:column;flex:1;overflow:hidden}
 .mapa-toolbar{background:var(--bg0);border-bottom:.5px solid var(--bd0);padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex-shrink:0;z-index:10}
 /* Botão "Nova denúncia no mapa" */
 .btn-nova-denuncia{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:var(--r2);border:.5px solid var(--bdd);background:transparent;color:var(--cd);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;flex-shrink:0}
@@ -83,6 +94,29 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
 #mapa-geral.modo-clicar .leaflet-interactive{cursor:crosshair!important}
 .mapa-legenda{background:var(--bg0);border-bottom:.5px solid var(--bd0);padding:5px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;z-index:10}
 #mapa-geral{flex:1;z-index:1;min-height:0}
+.mapa-chips{display:contents}
+/* Celular: o mapa usa toda a altura que sobra; filtros e legenda ficam em uma
+   linha cada (rolam para o lado) e as ações flutuam sobre o mapa */
+@media(max-width:560px){
+  body.modo-mapa{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0}
+  body.modo-mapa .app-header{flex-shrink:0}
+  body.modo-mapa .app-body{flex:1;min-height:0;width:100%}
+  #s-mapa.active{height:100%}
+  .mapa-chips{display:flex;gap:6px;width:100%;overflow-x:auto;scrollbar-width:none}
+  .mapa-chips .chip{flex-shrink:0;font-size:12px;padding:6px 12px}
+  .mapa-legenda{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .mapa-legenda>*{flex-shrink:0;white-space:nowrap}
+  .mapa-chips::-webkit-scrollbar,.mapa-legenda::-webkit-scrollbar{display:none}
+  .mapa-toolbar .btn-gps,.mapa-toolbar .btn-nova-denuncia{position:absolute;bottom:28px;height:46px;border-radius:23px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  .mapa-toolbar .btn-gps{left:12px;width:46px;padding:0!important;justify-content:center;background:var(--bg0)}
+  .mapa-toolbar .btn-gps i{font-size:22px}
+  .mapa-toolbar .btn-gps span{display:none}
+  .mapa-toolbar .btn-nova-denuncia,.mapa-toolbar .btn-nova-denuncia:hover{right:12px;padding:0 18px;font-size:14px;background:#C23B3B;color:#fff;border-color:#C23B3B}
+  .mapa-toolbar .btn-nova-denuncia.ativo{display:none}
+}
+/* Textos próprios para toque e para mouse */
+.so-toque{display:none}
+@media(pointer:coarse){.so-toque{display:inline}.so-mouse{display:none}}
 .leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx1)}
 .card{background:var(--bg0);border:.5px solid var(--bd0);border-radius:var(--r3);padding:16px 18px;margin-bottom:12px}
 .sec{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tx1);margin-bottom:12px;display:flex;align-items:center;gap:6px}
@@ -297,6 +331,7 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
     <div class="app-title">
       <i class="ti ti-road-off"></i>
       <span>Ocorrências viárias</span>
+      <button class="btn-instalar" id="btn-instalar" onclick="instalarApp()"><i class="ti ti-download"></i> Instalar</button>
     </div>
     <nav class="nav-tabs">
       <button class="tab-btn active" onclick="go('mapa')"><i class="ti ti-map"></i> Mapa geral</button>
@@ -392,8 +427,10 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       </div>
       <div class="coord-paste-hint">
         <i class="ti ti-brand-google-maps" aria-hidden="true"></i>
-        No Google Maps: clique com o <strong style="color:var(--tx0)">botão direito</strong> sobre o ponto exato
-        → as coordenadas aparecem no topo do menu → clique para copiar → cole aqui.
+        <span class="so-mouse">No Google Maps: clique com o <strong style="color:var(--tx0)">botão direito</strong> sobre o ponto exato
+        → as coordenadas aparecem no topo do menu → clique para copiar → cole aqui.</span>
+        <span class="so-toque">No Google Maps: <strong style="color:var(--tx0)">toque e segure</strong> no ponto exato
+        → copie as coordenadas que aparecem na busca ou nos detalhes do ponto → cole aqui.</span>
       </div>
     </div>
 
@@ -519,13 +556,15 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
 
     <!-- Linha 1: filtros + botão localização -->
     <div class="mapa-toolbar">
+      <div class="mapa-chips">
       <button class="chip on" onclick="filtroMapa('todos',this)">Todos</button>
       <button class="chip" onclick="filtroMapa('buraco',this)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#D94646;margin-right:2px;vertical-align:middle"></span>Buracos</button>
       <button class="chip" onclick="filtroMapa('afunda',this)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#D88A10;margin-right:2px;vertical-align:middle"></span>Afundamentos</button>
       <button class="chip" onclick="filtroMapa('protu',this)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#2E7EC4;margin-right:2px;vertical-align:middle"></span>Protuberâncias</button>
       <button class="chip" onclick="filtroMapa('pendente',this)">⏳ Pendentes</button>
       <button class="chip" onclick="filtroMapa('resolvido',this)">✓ Resolvidos</button>
-      <button class="btn-gps" style="padding:5px 12px;font-size:12px;flex-shrink:0;margin-left:auto" onclick="centralizarUsuario()"><i class="ti ti-current-location"></i> Minha localização</button>
+      </div>
+      <button class="btn-gps" aria-label="Minha localização" style="padding:5px 12px;font-size:12px;flex-shrink:0;margin-left:auto" onclick="centralizarUsuario()"><i class="ti ti-current-location"></i> <span>Minha localização</span></button>
       <button class="btn-nova-denuncia" id="btn-nova-den" onclick="toggleNovaDenuncia()">
         <i class="ti ti-map-pin-plus"></i> Nova denúncia
       </button>
@@ -742,6 +781,21 @@ body.modo-mapa .app-body{max-width:100%;padding:0;margin:0}
       <button type="submit" class="act-btn success" id="btn-entrar"><i class="ti ti-login"></i> Entrar</button>
     </div>
   </form>
+</div>
+
+<!-- ══ INSTALAR NO IPHONE ══ (o iOS não permite abrir a instalação por botão) -->
+<div class="login-modal" id="ios-modal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="login-box">
+    <div class="sec"><i class="ti ti-download"></i> Instalar no iPhone</div>
+    <ol style="font-size:14px;line-height:1.7;padding-left:20px;margin-bottom:14px">
+      <li>Toque em <strong>Compartilhar</strong> <i class="ti ti-share-2"></i> no navegador.</li>
+      <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+      <li>Confirme em <strong>Adicionar</strong>.</li>
+    </ol>
+    <div class="action-row" style="margin:0">
+      <button type="button" class="act-btn" onclick="document.getElementById('ios-modal').classList.remove('show')">Entendi</button>
+    </div>
+  </div>
 </div>
 
 <!-- ══ LIGHTBOX ══ -->
@@ -1816,6 +1870,31 @@ function filtrar(el) {
 document.querySelectorAll('.tipo-card').forEach(c => c.addEventListener('keydown', e => {
   if (e.key==='Enter'||e.key===' ') { e.preventDefault(); selTipo(c); }
 }));
+
+/* ════════════════════════════════════════════════════════
+   INSTALAR COMO APLICATIVO
+   Android/Chrome: o navegador avisa quando dá para instalar.
+   iPhone/iPad: não há aviso; o botão mostra o passo a passo.
+════════════════════════════════════════════════════════ */
+let _convite = null;
+const _btnInstalar = document.getElementById('btn-instalar');
+const _emToque = matchMedia('(pointer:coarse)').matches;
+const _jaInstalado = matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
+const _ehIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (_ehIOS && !_jaInstalado) _btnInstalar.classList.add('show');
+window.addEventListener('beforeinstallprompt', e => {
+  if (!_emToque) return;   /* no computador, o Chrome já mostra o próprio ícone */
+  e.preventDefault();
+  _convite = e;
+  _btnInstalar.classList.add('show');
+});
+window.addEventListener('appinstalled', () => _btnInstalar.classList.remove('show'));
+function instalarApp() {
+  if (!_convite) { document.getElementById('ios-modal').classList.add('show'); return; }
+  _convite.prompt();        /* cada convite só pode ser usado uma vez */
+  _convite = null;
+  _btnInstalar.classList.remove('show');
+}
 
 /* Inicializa o mapa ao carregar — é a tela principal */
 document.body.classList.add('modo-mapa');
