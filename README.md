@@ -33,7 +33,7 @@ O site oficial fica no Cloudflare: <https://ocorrencias.ariascartografia.com.br>
 ```powershell
 .\publicar.ps1
 ```
-O GitHub Pages (<https://ariascartografia-del.github.io/ocorrencias-viarias/>) ainda publica sozinho a cada merge.
+O endereço antigo do GitHub Pages só redireciona para o novo; ele publica a branch `gh-pages`, que não deve ser apagada.
 
 ### 4. Publicar as regras do Firestore
 Publique as regras **depois** que o site novo estiver no ar. As regras recusam o formato antigo de envio (com CPF no documento), então quem estiver com a página velha aberta precisa recarregar.
