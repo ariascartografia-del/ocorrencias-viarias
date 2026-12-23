@@ -29,7 +29,11 @@ Para tirar alguém da equipe, apague o documento `equipe/{uid}` (e, se quiser, o
 Para trocar a senha: Authentication → Usuários → ⋮ → *Redefinir senha*.
 
 ### 3. Publicar o site
-Faça o merge do PR na `main`. O GitHub Pages publica sozinho.
+O site oficial fica no Cloudflare: <https://ocorrencias.ariascartografia.com.br>. O merge na `main` **não** o atualiza; depois do merge, na pasta do repositório (branch `main`), rode:
+```powershell
+.\publicar.ps1
+```
+O GitHub Pages (<https://ariascartografia-del.github.io/ocorrencias-viarias/>) ainda publica sozinho a cada merge.
 
 ### 4. Publicar as regras do Firestore
 Publique as regras **depois** que o site novo estiver no ar. As regras recusam o formato antigo de envio (com CPF no documento), então quem estiver com a página velha aberta precisa recarregar.
