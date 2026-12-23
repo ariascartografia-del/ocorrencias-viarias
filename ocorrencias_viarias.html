@@ -296,6 +296,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 .leg-item{font-size:12px}
 .leg-item>i{width:9px;height:9px;border-radius:50%}
 .btn-local{position:absolute;left:12px;bottom:28px;z-index:10;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border:.5px solid var(--bd1);border-radius:50%;background:var(--bg0);color:var(--ci);font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.btn-fundo{min-height:40px;padding:0 14px;border:none;border-radius:var(--r2);background:var(--bg0);color:var(--tx0);font:600 13px/1 var(--font);cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .popup-aqui .leaflet-popup-content{margin:0;padding:10px}
 
 /* ══ DENÚNCIA EM 3 PASSOS ══ */
@@ -895,7 +896,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-<!-- Storage: ImgBB (gratuito, sem cartão) -->
+<!-- Fotos: R2 do Cloudflare, por worker/index.js -->
 <!-- ══ LEAFLET ══ -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
@@ -911,11 +912,8 @@ const firebaseConfig = {
   appId:             "1:146633479484:web:c645bc2b2a61b9dec97a39"
 };
 
-/* ⚙️  ImgBB — chave gratuita em imgbb.com/api */
-const IMGBB_KEY = "da635a32eb4b8060a8495db75f62b41f";
-
-/* ── Teste local: http://localhost:PORTA/?emulador usa o Firebase Emulator
-      (nada é gravado no Firestore de produção nem enviado ao ImgBB) ── */
+/* ── Teste local: http://localhost:8787/?emulador usa o Firebase Emulator
+      (nada é gravado na produção). Outra porta do Firestore: ?emulador=18080 ── */
 const EMULADOR = ['localhost','127.0.0.1'].includes(location.hostname)
   && new URLSearchParams(location.search).has('emulador');
 
@@ -926,7 +924,7 @@ try {
   db      = firebase.firestore();
   auth    = firebase.auth();
   if (EMULADOR) {
-    db.useEmulator('127.0.0.1', 8080);
+    db.useEmulator('127.0.0.1', Number(new URLSearchParams(location.search).get('emulador')) || 8080);
     auth.useEmulator('http://127.0.0.1:9099');
     console.warn('Modo emulador: Firestore/Auth locais.');
   }
@@ -936,7 +934,9 @@ try {
 }
 
 if (FIREBASE_OK) {
-  iniciarListeners();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !EQUIPE && Date.now() - _lidaEm > 60000) carregarPublico();
+  });
   auth.onAuthStateChanged(atualizarSessao);
 } else {
   console.warn('Configure o firebaseConfig com as chaves do seu projeto.');
@@ -977,22 +977,41 @@ const CORT    = {buraco:'#D94646',afunda:'#D88A10',protu:'#2E7EC4'};
 const CORD    = {pendente:'#D88A10',execucao:'#1A6AB8',resolvido:'#0F6E56',qualidade:'#7F77DD'};
 
 /* ════════════════════════════════════════════════════════
-   LISTENER FIRESTORE — atualiza mapa e painel em tempo real
+   LEITURA DAS OCORRÊNCIAS
+   Público: lista pronta do servidor (worker/index.js), renovada a cada minuto; cada visita
+   não custa leituras no banco. Equipe: direto do Firestore, em tempo real.
 ════════════════════════════════════════════════════════ */
-function iniciarListeners() {
-  db.collection('ocorrencias')
-    .orderBy('createdAt', 'desc')
-    .onSnapshot(snap => {
-      _carregou = true;
-      OCS = snap.docs.map(doc => ({ _docId: doc.id, ...doc.data() }));
-      if (mGok) renderPins();
-      atualizarPainel();
-      atualizarAvisoMigracao();
-    }, err => {
-      console.error('Firestore:', err);
-      if (!_carregou) document.getElementById('painel-lista').innerHTML =
-        '<div class="lista-vazia">Não foi possível carregar as ocorrências. Verifique sua conexão e abra de novo.</div>';
-    });
+let _lidaEm = 0, _ultimaLista = '';
+let _minhas = [];   // denúncias enviadas agora, até aparecerem na lista do servidor
+
+function receberLista(lista) {
+  _minhas = _minhas.filter(m => !lista.some(o => o._docId === m._docId));
+  OCS = [..._minhas, ...lista];
+  _carregou = true;
+  if (mGok) renderPins();
+  atualizarPainel();
+  atualizarAvisoMigracao();
+}
+async function carregarPublico() {
+  try {
+    const r = await fetch('/api/ocorrencias');
+    if (!r.ok) throw new Error('lista ' + r.status);
+    const texto = await r.text();
+    if (EQUIPE) return;               // entrou como equipe enquanto a lista vinha
+    _lidaEm = Date.now();
+    if (texto === _ultimaLista && _carregou) return;
+    _ultimaLista = texto;
+    receberLista(JSON.parse(texto));
+  } catch (e) { falhaLeitura(e); }
+}
+function ouvirTudo() {
+  return db.collection('ocorrencias').orderBy('createdAt', 'desc')
+    .onSnapshot(snap => receberLista(snap.docs.map(doc => ({ _docId: doc.id, ...doc.data() }))), falhaLeitura);
+}
+function falhaLeitura(e) {
+  console.error('Ocorrências:', e);
+  if (!_carregou) document.getElementById('painel-lista').innerHTML =
+    '<div class="lista-vazia">Não foi possível carregar as ocorrências. Verifique sua conexão e abra de novo.</div>';
 }
 
 /* ════════════════════════════════════════════════════════
@@ -1025,7 +1044,10 @@ async function atualizarSessao(user) {
         else alvo[ch.doc.id] = ch.doc.data();
       });
     }, err => console.error(col + ':', err));
-    _unsubEquipe = [ouvir('denunciantes', DEN), ouvir('notasEquipe', NOTAS)];
+    _unsubEquipe = [ouvirTudo(), ouvir('denunciantes', DEN), ouvir('notasEquipe', NOTAS)];
+  } else {
+    _ultimaLista = '';
+    carregarPublico();
   }
   document.body.classList.toggle('is-equipe', EQUIPE);
   document.getElementById('btn-login-txt').innerHTML = EQUIPE ? `Sair <span class="so-largo">(${esc(user.email)})</span>` : 'Equipe';
@@ -1297,7 +1319,7 @@ async function comprimirFoto(file) {
 
       canvas.toBlob(blob => {
         if (!blob) { reject(new Error('Falha ao comprimir')); return; }
-        /* Cria File com nome .jpg para o ImgBB */
+        /* Cria File com nome .jpg */
         const nomeBase = file.name.replace(/\.[^.]+$/, '');
         const compressed = new File([blob], `${nomeBase}_c.jpg`, { type: 'image/jpeg' });
 
@@ -1317,41 +1339,24 @@ async function comprimirFoto(file) {
 }
 
 /* ════════════════════════════════════════════════════════
-   UPLOAD DE FOTO — comprime → ImgBB
-   Converte o arquivo para base64 e envia à API do ImgBB.
-   Retorna a URL pública da imagem.
+   ENVIO DE FOTOS — comprime e manda ao servidor do site, que aplica os limites,
+   guarda e devolve os endereços e o selo exigido pelas regras do Firestore
 ════════════════════════════════════════════════════════ */
-async function uploadFoto(file) {
-  /* 1. Comprime antes de enviar */
-  const fileEnviar = await comprimirFoto(file);
-  if (EMULADOR) return `https://i.ibb.co/emulador/${Date.now()}_${encodeURIComponent(fileEnviar.name)}`;
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const base64 = reader.result.split(',')[1];
-        const form   = new FormData();
-        form.append('key',   IMGBB_KEY);
-        form.append('image', base64);
-        form.append('name',  `${Date.now()}_${fileEnviar.name}`);
-
-        const resp = await fetch('https://api.imgbb.com/1/upload', {
-          method: 'POST',
-          body:   form,
-        });
-        const data = await resp.json();
-        if (data.success) resolve(data.data.url);
-        else reject(new Error(data.error?.message || 'ImgBB upload falhou'));
-      } catch(e) { reject(e); }
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(fileEnviar);
-  });
+async function cabecalhoEquipe() {
+  return EQUIPE ? { Authorization: 'Bearer ' + await auth.currentUser.getIdToken() } : {};
+}
+async function enviarFotos(id, arquivos) {
+  const form = new FormData();
+  form.append('id', id);
+  for (const a of arquivos) form.append('foto', await comprimirFoto(a));
+  const r = await fetch('/api/envio', { method: 'POST', body: form, headers: await cabecalhoEquipe() });
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(dados.erro || 'Falha ao enviar as fotos'), { aviso: r.status === 429 ? dados.erro : '' });
+  return dados;
 }
 
 /* ════════════════════════════════════════════════════════
-   ENVIAR DENÚNCIA → ImgBB (fotos) + Firestore (dados)
+   ENVIAR DENÚNCIA → servidor (fotos) + Firestore (dados)
 ════════════════════════════════════════════════════════ */
 async function enviarDenuncia() {
   if (!FIREBASE_OK) { alert('Configure o Firebase primeiro.'); return; }
@@ -1366,13 +1371,10 @@ async function enviarDenuncia() {
   btn.disabled = true;
 
   try {
-    /* 1. Upload das fotos no ImgBB */
+    /* 1. Fotos */
     mostrarLoading('Comprimindo e enviando fotos…');
-    const fotoUrls = [];
-    for (const file of fotosArq.filter(Boolean)) {
-      const url = await uploadFoto(file);
-      fotoUrls.push(url);
-    }
+    const ocRef = db.collection('ocorrencias').doc();
+    const { fotos, selo } = await enviarFotos(ocRef.id, fotosArq.filter(Boolean));
 
     /* 2. Gera protocolo */
     const protocolo = gerarProtocolo();
@@ -1381,7 +1383,6 @@ async function enviarDenuncia() {
           no mesmo batch (as regras exigem). Denúncia anônima não grava dados pessoais. */
     const agora   = firebase.firestore.FieldValue.serverTimestamp();
     const anonimo = document.getElementById('anon').checked;
-    const ocRef   = db.collection('ocorrencias').doc();
     /* Campos opcionais só vão quando preenchidos (as regras não aceitam texto vazio) */
     const opcionais = Object.fromEntries(Object.entries({
       dimensao: selDimVal,
@@ -1389,7 +1390,7 @@ async function enviarDenuncia() {
       fluxo:    document.getElementById('sel-fluxo').value,
     }).filter(([, v]) => v));
     const batch   = db.batch();
-    batch.set(ocRef, {
+    const oc = {
       protocolo,
       tipo:              selTipoVal,
       status:            'pendente',
@@ -1399,14 +1400,16 @@ async function enviarDenuncia() {
       ...opcionais,
       desc:              document.getElementById('inp-desc').value.slice(0, 2000),
       anonimo,
-      fotos:             fotoUrls,
+      fotos,
+      selo,
       reparoAnterior:    document.getElementById('chk-reparo').checked,
       protocoloAnterior: document.getElementById('inp-proto-ant').value.slice(0, 30),
       empresa:           '',
       data:              new Date().toLocaleDateString('pt-BR'),
       createdAt:         agora,
       updatedAt:         agora,
-    });
+    };
+    batch.set(ocRef, oc);
     const nome     = document.getElementById('inp-nome').value.trim();
     const telefone = document.getElementById('inp-tel').value.trim();
     const email    = document.getElementById('inp-email').value.trim();
@@ -1417,6 +1420,10 @@ async function enviarDenuncia() {
 
     ocultarLoading();
     _okDocId = ocRef.id;
+    if (!EQUIPE) {  // a lista pública demora até um minuto para trazer
+      _minhas.unshift({ ...oc, _docId: ocRef.id });
+      receberLista(OCS.filter(o => !_minhas.some(m => m._docId === o._docId)));
+    }
     document.getElementById('ok-proto').textContent = protocolo;
     resetarFormulario();
     irPasso('ok');
@@ -1424,7 +1431,7 @@ async function enviarDenuncia() {
   } catch (e) {
     ocultarLoading();
     console.error(e);
-    erroCampo('envio', 'Não foi possível enviar. Verifique sua conexão e toque em Enviar denúncia de novo. Nada do que você preencheu foi perdido.');
+    erroCampo('envio', e.aviso || 'Não foi possível enviar. Verifique sua conexão e toque em Enviar denúncia de novo. Nada do que você preencheu foi perdido.');
     document.getElementById('erro-envio').scrollIntoView({ block: 'center' });
   } finally {
     btn.disabled = false;
@@ -1578,14 +1585,43 @@ document.getElementById('painel-lista').addEventListener('click', e => {
 });
 
 /* ════════════════════════════════════════════════════════
-   TILES GOOGLE HYBRID
+   FUNDO DO MAPA — ruas (OpenStreetMap) ou satélite (Esri)
+   A escolha vale para os dois mapas e fica guardada no aparelho.
 ════════════════════════════════════════════════════════ */
-function addSatelite(map) {
-  L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-    maxZoom: 21,
-    subdomains: ['mt0','mt1','mt2','mt3'],
-    attribution: '© Google'
-  }).addTo(map);
+const FUNDOS = {
+  ruas: () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 20, maxNativeZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }),
+  satelite: () => L.layerGroup(['World_Imagery', 'Reference/World_Transportation'].map((m, i) =>
+    L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${m}/MapServer/tile/{z}/{y}/{x}`, {
+      maxZoom: 20, maxNativeZoom: 18, attribution: i ? '' : '© Esri, Maxar, Earthstar Geographics' }))),
+};
+const _mapas = [];
+let _fundo = 'ruas';
+try { if (localStorage.getItem('fundo') === 'satelite') _fundo = 'satelite'; } catch (_) {}
+
+function addFundo(map) {
+  const c = L.control({ position: 'topright' });
+  c.onAdd = () => {
+    const b = L.DomUtil.create('button', 'btn-fundo');
+    b.type = 'button';
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick = () => trocarFundo(_fundo === 'ruas' ? 'satelite' : 'ruas');
+    return b;
+  };
+  c.addTo(map);
+  map.setMaxZoom(20);
+  _mapas.push({ map, botao: c.getContainer(), camada: null });
+  trocarFundo(_fundo);
+}
+function trocarFundo(nome) {
+  _fundo = nome;
+  try { localStorage.setItem('fundo', nome); } catch (_) {}
+  _mapas.forEach(m => {
+    if (m.camada) m.camada.remove();
+    m.camada = FUNDOS[nome]().addTo(m.map);
+    m.botao.textContent = nome === 'ruas' ? 'Satélite' : 'Ruas';
+  });
 }
 
 /* ════════════════════════════════════════════════════════
@@ -1606,7 +1642,7 @@ function iniciarMapaForm(lat, lng, marcar = true, zoom = 18) {
   mostrarEstadoF('loc-mapa');
   if (!mF) {
     mF = L.map('mapa-leaflet', {center:[lat,lng], zoom, zoomControl:true});
-    addSatelite(mF);
+    addFundo(mF);
     mrkF = L.marker([lat,lng], {icon:iconeForm(), draggable:true, autoPan:true, alt:'Local do problema'});
     mrkF.on('dragend', () => { const p=mrkF.getLatLng(); marcarLocal(p.lat,p.lng); });
     mF.on('click', e => {
@@ -1782,7 +1818,7 @@ function renderPins() {
 function iniciarMapaGeral() {
   if (!mGok) {
     mG = L.map('mapa-geral', {center:[-22.1209,-51.3883], zoom:14, zoomControl:true});
-    addSatelite(mG);
+    addFundo(mG);
     layerG = L.layerGroup().addTo(mG);
 
     /* Tocar e segurar (ou botão direito): oferece denunciar naquele ponto */
@@ -2017,6 +2053,7 @@ async function excluirOcorrencia() {
     const batch = db.batch();
     ['ocorrencias','denunciantes','notasEquipe'].forEach(col => batch.delete(db.collection(col).doc(_pidDocId)));
     await batch.commit();
+    apagarFotos([...(oc?.fotos || []), oc?.fotoResolucao]);
     fecharPainel();
     toast(`🗑️ Ocorrência #${proto} excluída`);
   } catch(e) {
@@ -2025,6 +2062,16 @@ async function excluirOcorrencia() {
     btn.disabled = false;
     btn.innerHTML = '<i class="ti ti-trash"></i> Excluir ocorrência';
   }
+}
+/* As fotos antigas, do ImgBB, não são apagadas por aqui */
+async function apagarFotos(fotos) {
+  try {
+    const r = await fetch('/api/apagar-fotos', {
+      method: 'POST', body: JSON.stringify({ fotos: fotos.filter(Boolean) }),
+      headers: { 'Content-Type': 'application/json', ...await cabecalhoEquipe() },
+    });
+    if (!r.ok) throw new Error('apagar-fotos ' + r.status);
+  } catch (e) { console.error(e); }
 }
 async function confirmarResolucao() {
   if (!EQUIPE) { alert('Entre com a conta da equipe para registrar a resolução.'); return; }
@@ -2035,9 +2082,8 @@ async function confirmarResolucao() {
   const btn = document.getElementById('btn-confirmar-res');
   btn.disabled = true;
   try {
-    // Upload foto do reparo no ImgBB
     mostrarLoading('Enviando foto do reparo…');
-    const fotoResUrl = await uploadFoto(fotoResArq);
+    const fotoResUrl = (await enviarFotos(_resDocId, [fotoResArq])).fotos[0];
 
     const avaliacao = document.querySelector('input[name="qual"]:checked')?.value || 'adequado';
 

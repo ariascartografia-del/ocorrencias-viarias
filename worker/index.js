@@ -1,0 +1,197 @@
+/*
+ * Programa do site no Cloudflare. O HTML e os ícones são arquivos estáticos;
+ * só chegam aqui os endereços que não são arquivo:
+ *
+ *   GET  /api/ocorrencias   lista pública, com cópia guardada para poupar o Firestore
+ *   POST /api/envio         recebe as fotos, aplica os limites e devolve o selo
+ *   POST /api/apagar-fotos  só a equipe
+ *   GET  /fotos/...         fotos guardadas no R2
+ *
+ * Selo: sha256(id | fotos | SEGREDO_SELO). As regras do Firestore refazem a conta com o
+ * segredo guardado em config/selo e recusam denúncia que não passou por aqui.
+ */
+const LIMITES = { ipHora: 12, ipDia: 40, totalDia: 400 };
+const FOTO_MAX = 3 * 1024 * 1024;
+const VALIDADE = 60_000;          // idade máxima da lista pública, em ms
+const SOBREPOSICAO = 120_000;     // relê os últimos 2 min para não perder gravações simultâneas
+const DIA = 86_400_000;           // lê tudo uma vez por dia, para pegar mudança feita direto no console
+const LISTA = 'cache/ocorrencias.json';
+/* Só o que o site mostra. Dados pessoais de registros antigos nunca saem por aqui */
+const CAMPOS = ['protocolo', 'tipo', 'status', 'lat', 'lng', 'endereco', 'gravidade', 'dimensao',
+  'tipoVia', 'fluxo', 'desc', 'anonimo', 'fotos', 'reparoAnterior', 'protocoloAnterior', 'empresa',
+  'data', 'dataResolucao', 'fotoResolucao', 'avaliacao', 'createdAt', 'updatedAt'];
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    try {
+      if (url.pathname.startsWith('/fotos/')) return await foto(req, env, ctx, url);
+      if (url.pathname === '/api/ocorrencias' && req.method === 'GET') return await listar(req, env);
+      if (url.pathname === '/api/envio' && req.method === 'POST') return await receber(req, env, url);
+      if (url.pathname === '/api/apagar-fotos' && req.method === 'POST') return await apagar(req, env, url);
+      return erro(404, 'Não encontrado.');
+    } catch (e) {
+      console.error(url.pathname, e.stack || e);
+      return erro(500, 'Falha no servidor. Tente de novo.');
+    }
+  },
+};
+
+const json = (dados, status = 200, extra = {}) => new Response(JSON.stringify(dados), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...extra },
+});
+const erro = (status, msg) => json({ erro: msg }, status);
+async function sha256(texto) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/* ── Fotos ── */
+async function foto(req, env, ctx, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return erro(405, 'Método não aceito.');
+  const cache = caches.default;
+  const chave = env.SITE + url.pathname;
+  const guardada = await cache.match(chave);
+  if (guardada) return guardada;
+  const obj = await env.FOTOS.get(url.pathname.slice(1));
+  if (!obj) return erro(404, 'Foto não encontrada.');
+  /* Um dia: uma foto excluída some logo também das cópias do Cloudflare */
+  const r = new Response(obj.body, { headers: {
+    'Content-Type': 'image/jpeg', 'Content-Length': obj.size, ETag: obj.httpEtag,
+    'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff',
+  } });
+  if (req.method === 'GET') ctx.waitUntil(cache.put(chave, r.clone()));
+  return r;
+}
+
+const mesmaOrigem = (req, url) => req.headers.get('Origin') === url.origin;
+
+/* O próprio Firestore confere o token: as regras só deixam cada um ler o seu registro em equipe/ */
+async function ehEquipe(req, env) {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (!token) return false;
+  let uid;
+  try { uid = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id; } catch { return false; }
+  if (!/^[A-Za-z0-9]{1,128}$/.test(uid || '')) return false;
+  const r = await fetch(`${env.FIRESTORE}/equipe/${uid}`, { headers: { Authorization: `Bearer ${token}` } });
+  return r.ok;
+}
+
+/* Conta os envios. Do endereço de internet fica só um resumo com sal, por até 2 dias */
+async function passouDoLimite(req, env) {
+  const agora = new Date().toISOString();
+  const dia = agora.slice(0, 10), hora = agora.slice(0, 13);
+  let ip = req.headers.get('CF-Connecting-IP') || 'local';
+  if (ip.includes(':')) ip = ip.split(':').slice(0, 4).join(':');   // IPv6: a rede da casa, não o aparelho
+  const quem = (await sha256(`${dia}|${ip}|${env.SEGREDO_SELO}`)).slice(0, 32);
+  const somar = env.USO.prepare('INSERT INTO uso (chave, dia, n) VALUES (?1, ?2, 1) ON CONFLICT (chave) DO UPDATE SET n = n + 1 RETURNING n');
+  const [h, d, t] = (await env.USO.batch([
+    somar.bind(`${hora}|${quem}`, dia),
+    somar.bind(`${dia}|${quem}`, dia),
+    somar.bind(`${dia}|total`, dia),
+    env.USO.prepare("DELETE FROM uso WHERE dia < date('now', '-1 day')"),
+  ])).map(r => r.results?.[0]?.n);
+  if (h > LIMITES.ipHora || d > LIMITES.ipDia) return 'Muitos envios seguidos desta conexão. Tente de novo mais tarde.';
+  if (t > LIMITES.totalDia) return 'O site recebeu denúncias demais hoje. Tente de novo amanhã.';
+  return '';
+}
+
+async function receber(req, env, url) {
+  if (!mesmaOrigem(req, url)) return erro(403, 'Envio recusado.');
+  if (!env.SEGREDO_SELO) return erro(503, 'Envio ainda não configurado.');
+  if (Number(req.headers.get('Content-Length') || 0) > 3 * FOTO_MAX + 10_000) return erro(413, 'Fotos grandes demais.');
+  if (!await ehEquipe(req, env)) {
+    const motivo = await passouDoLimite(req, env);
+    if (motivo) return erro(429, motivo);
+  }
+  const form = await req.formData();
+  const id = String(form.get('id') || '');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return erro(400, 'Envio inválido.');
+  const arquivos = form.getAll('foto');
+  if (arquivos.length < 1 || arquivos.length > 3) return erro(400, 'Envie de 1 a 3 fotos.');
+  const partes = [];
+  for (const a of arquivos) {
+    if (typeof a === 'string' || a.size > FOTO_MAX) return erro(413, 'Foto grande demais.');
+    const b = await a.arrayBuffer();
+    const v = new Uint8Array(b, 0, Math.min(3, b.byteLength));
+    if (v[0] !== 0xFF || v[1] !== 0xD8 || v[2] !== 0xFF) return erro(415, 'Formato de foto não aceito.');
+    partes.push(b);
+  }
+  const fotos = await Promise.all(partes.map(async b => {
+    const chave = `fotos/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.jpg`;
+    await env.FOTOS.put(chave, b, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { ocorrencia: id } });
+    return `${env.SITE}/${chave}`;
+  }));
+  return json({ fotos, selo: await sha256(`${id}|${fotos.join('|')}|${env.SEGREDO_SELO}`) });
+}
+
+async function apagar(req, env, url) {
+  if (!mesmaOrigem(req, url) || !await ehEquipe(req, env)) return erro(403, 'Só a equipe pode apagar fotos.');
+  const { fotos } = await req.json();
+  const chaves = (Array.isArray(fotos) ? fotos : []).slice(0, 10)
+    .filter(f => typeof f === 'string' && f.startsWith(`${env.SITE}/fotos/`))
+    .map(f => f.slice(env.SITE.length + 1));
+  if (chaves.length) await env.FOTOS.delete(chaves);
+  await Promise.all(chaves.map(c => caches.default.delete(`${env.SITE}/${c}`)));
+  return json({ apagadas: chaves.length });
+}
+
+/* ── Lista pública ──
+   A cópia fica no R2. Vencida, só o que mudou é lido do Firestore, mais uma contagem;
+   se a contagem não bater (houve exclusão), a lista é lida inteira. */
+async function listar(req, env) {
+  const obj = await env.FOTOS.get(LISTA);
+  let copia = obj ? await obj.json() : null;
+  if (!copia || Date.now() - copia.lida > VALIDADE) {
+    try {
+      copia = await renovar(env, copia);
+      await env.FOTOS.put(LISTA, JSON.stringify(copia));
+    } catch (e) {
+      console.error('lista:', e.stack || e);
+      if (!copia) return erro(503, 'Lista indisponível.');
+    }
+  }
+  const corpo = JSON.stringify(copia.itens);
+  const etag = `"${(await sha256(corpo)).slice(0, 24)}"`;
+  const extra = { ETag: etag, 'Cache-Control': 'no-cache' };
+  /* O Cloudflare enfraquece o ETag (W/) quando comprime a resposta */
+  if ((req.headers.get('If-None-Match') || '').replace(/^W\//, '') === etag) return new Response(null, { status: 304, headers: extra });
+  return new Response(corpo, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...extra } });
+}
+
+async function consultar(env, metodo, corpo) {
+  const r = await fetch(`${env.FIRESTORE}:${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  if (!r.ok) throw new Error(`Firestore ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.json();
+}
+const DE = [{ collectionId: 'ocorrencias' }];
+async function ler(env, desde) {
+  const q = { from: DE, select: { fields: CAMPOS.map(fieldPath => ({ fieldPath })) } };
+  if (desde) q.where = { fieldFilter: { field: { fieldPath: 'updatedAt' }, op: 'GREATER_THAN', value: { timestampValue: new Date(desde).toISOString() } } };
+  return (await consultar(env, 'runQuery', { structuredQuery: q })).filter(x => x.document).map(x => traduzir(x.document));
+}
+async function renovar(env, copia) {
+  const lida = Date.now();
+  if (copia && lida - copia.inteira < DIA) {
+    const [novos, conta] = await Promise.all([
+      ler(env, copia.lida - SOBREPOSICAO),
+      consultar(env, 'runAggregationQuery', { structuredAggregationQuery: { aggregations: [{ alias: 'n', count: {} }], structuredQuery: { from: DE } } }),
+    ]);
+    const mapa = new Map(copia.itens.map(o => [o._docId, o]));
+    novos.forEach(o => mapa.set(o._docId, o));
+    if (mapa.size === Number(conta[0].result.aggregateFields.n.integerValue)) return { lida, inteira: copia.inteira, itens: ordenar([...mapa.values()]) };
+  }
+  return { lida, inteira: lida, itens: ordenar(await ler(env)) };
+}
+const ordenar = itens => itens.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || a._docId.localeCompare(b._docId));
+
+function traduzir(d) {
+  const o = { _docId: d.name.split('/').pop() };
+  for (const [k, v] of Object.entries(d.fields || {})) o[k] = valor(v);
+  return o;
+}
+function valor(v) {
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(valor);
+  return Object.values(v)[0];
+}

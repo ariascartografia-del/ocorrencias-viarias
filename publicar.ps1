@@ -5,11 +5,14 @@
 # Uso:  .\publicar.ps1            -> publica em produção
 #       .\publicar.ps1 -Previa    -> gera um endereço de prévia, sem mexer na produção
 #       .\publicar.ps1 -Teste     -> só confere o pacote, não envia nada
-param([switch]$Previa, [switch]$Teste)
+#       -Segredos arquivo.env      -> envia junto o segredo do selo (ver ferramentas\criar-segredo.ps1)
+param([switch]$Previa, [switch]$Teste, [string]$Segredos)
 
 $ErrorActionPreference = 'Stop'
 $Wrangler = 'wrangler@4.151.1'
 $Arquivos = 'index.html', 'ocorrencias_viarias.html', '_headers', 'manifest.webmanifest', 'icons'
+$Programa = 'wrangler.jsonc', 'worker'
+if ($Segredos) { $Segredos = (Resolve-Path $Segredos).Path }
 Set-Location $PSScriptRoot
 
 if (git status --porcelain) {
@@ -19,14 +22,18 @@ if (git status --porcelain) {
 $out = Join-Path ([IO.Path]::GetTempPath()) "ocorrencias-publicar-$(Get-Random)"
 $zip = "$out.zip"
 try {
-    git archive --format=zip -o $zip HEAD -- $Arquivos
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar os arquivos do commit.' }
-    Expand-Archive $zip -DestinationPath $out
+    foreach ($parte in @{ de = $Arquivos; em = "$out\site" }, @{ de = $Programa; em = $out }) {
+        git archive --format=zip -o $zip HEAD -- $parte.de
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar os arquivos do commit.' }
+        Expand-Archive $zip -DestinationPath $parte.em -Force
+    }
 
     $msg = git log -1 --pretty=%s
-    if ($Teste)      { npx --yes $Wrangler deploy --dry-run --assets $out }
-    elseif ($Previa) { npx --yes $Wrangler versions upload --assets $out --message $msg }
-    else             { npx --yes $Wrangler deploy --assets $out --message $msg }
+    $comum = @('--config', "$out\wrangler.jsonc", '--assets', "$out\site")
+    if ($Segredos)   { $comum += '--secrets-file', $Segredos }
+    if ($Teste)      { npx --yes $Wrangler deploy --dry-run @comum }
+    elseif ($Previa) { npx --yes $Wrangler versions upload @comum --message $msg }
+    else             { npx --yes $Wrangler deploy @comum --message $msg }
     if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação.' }
 }
 finally {
