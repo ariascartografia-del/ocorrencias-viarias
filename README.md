@@ -35,6 +35,8 @@ O site oficial fica no Cloudflare: <https://ocorrencias.ariascartografia.com.br>
 ```
 O endereço antigo do GitHub Pages só redireciona para o novo; ele publica a branch `gh-pages`, que não deve ser apagada.
 
+**Aplicativo no celular:** o site pode ser instalado (`manifest.webmanifest` e `icons/`). No Android, pelo botão **Instalar** ou pelo menu do Chrome; no iPhone, em Compartilhar → *Adicionar à Tela de Início*. Precisa de internet para funcionar.
+
 ### 4. Publicar as regras do Firestore
 Publique as regras **depois** que o site novo estiver no ar. As regras recusam o formato antigo de envio (com CPF no documento), então quem estiver com a página velha aberta precisa recarregar.
 

@@ -9,7 +9,7 @@ param([switch]$Previa, [switch]$Teste)
 
 $ErrorActionPreference = 'Stop'
 $Wrangler = 'wrangler@4.151.1'
-$Arquivos = 'index.html', 'ocorrencias_viarias.html', '_headers'
+$Arquivos = 'index.html', 'ocorrencias_viarias.html', '_headers', 'manifest.webmanifest', 'icons'
 Set-Location $PSScriptRoot
 
 if (git status --porcelain) {
