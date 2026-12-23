@@ -54,7 +54,7 @@ npx firebase-tools deploy --only firestore:rules --project ocorrencias-viarias
 As ocorrências gravadas antes desta versão têm nome, CPF, telefone e e-mail **dentro do documento público**. As regras não conseguem esconder só alguns campos, então esses dados continuam públicos até serem migrados:
 
 1. Abra o site, clique em **Equipe** no menu e entre.
-2. Vá em **Painel**. Aparece o aviso *"N ocorrência(s) antigas ainda têm dados pessoais…"*. Clique em **Migrar agora**.
+2. Vá em **Ocorrências**. Aparece o aviso *"N ocorrência(s) antigas ainda têm dados pessoais…"*. Clique em **Migrar agora**.
 3. Nome, telefone e e-mail vão para `denunciantes`, a observação vai para `notasEquipe`, e o CPF é apagado. Em denúncias que estavam marcadas como anônimas, os dados pessoais são descartados.
 
 ### 6. Trocar a chave do ImgBB
