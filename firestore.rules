@@ -3,10 +3,11 @@ rules_version = '2';
 /*
  * Regras do Firestore — Ocorrências viárias
  *
- *  ocorrencias/{id}   público lê; público só CRIA (campos validados);
- *                     editar e excluir só a equipe.
- *  denunciantes/{id}  dados pessoais (nome, telefone, e-mail) da ocorrência {id}.
- *                     Público só cria, junto com a ocorrência; só a equipe lê.
+ *  fila/{id}          denúncias à espera de aprovação. Público só CRIA (campos validados);
+ *                     ler, aprovar e recusar só a equipe.
+ *  ocorrencias/{id}   aprovadas. Público lê; criar, editar e excluir só a equipe.
+ *  denunciantes/{id}  dados pessoais (nome, telefone, e-mail) da denúncia {id}.
+ *                     Público só cria, junto com a denúncia; só a equipe lê.
  *  notasEquipe/{id}   observações internas da equipe sobre a ocorrência {id}.
  *  config/selo        campo "segredo", usado só por estas regras. Ninguém lê pelo site.
  *  equipe/{uid}       lista de quem é da equipe. Gerida só pelo console.
@@ -66,22 +67,29 @@ service cloud.firestore {
 
     match /ocorrencias/{id} {
       allow read: if true;
-      allow create: if isEquipe() || ocorrenciaValida(id, request.resource.data);
-      allow update, delete: if isEquipe();
+      allow write: if isEquipe();
+    }
+
+    match /fila/{id} {
+      allow read, update, delete: if isEquipe();
+      allow create: if isEquipe() || (
+        ocorrenciaValida(id, request.resource.data)
+        && !exists(/databases/$(database)/documents/ocorrencias/$(id))
+      );
     }
 
     match /denunciantes/{id} {
       allow read, update, delete: if isEquipe();
-      // Só no mesmo batch que cria a ocorrência {id}, e nunca para denúncia anônima
+      // Só no mesmo batch que cria a denúncia {id} na fila, e nunca para denúncia anônima
       allow create: if isEquipe() || (
         request.resource.data.keys().hasOnly(['nome', 'telefone', 'email', 'createdAt'])
         && textoAte(request.resource.data.get('nome', ''), 120)
         && textoAte(request.resource.data.get('telefone', ''), 30)
         && textoAte(request.resource.data.get('email', ''), 120)
         && request.resource.data.createdAt == request.time
-        && !exists(/databases/$(database)/documents/ocorrencias/$(id))
-        && getAfter(/databases/$(database)/documents/ocorrencias/$(id)).data.createdAt == request.time
-        && getAfter(/databases/$(database)/documents/ocorrencias/$(id)).data.anonimo == false
+        && !exists(/databases/$(database)/documents/fila/$(id))
+        && getAfter(/databases/$(database)/documents/fila/$(id)).data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/fila/$(id)).data.anonimo == false
       );
     }
 

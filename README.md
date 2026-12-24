@@ -7,8 +7,9 @@ Site estático (`index.html` = `ocorrencias_viarias.html`) com Firebase Firestor
 
 | Coleção | O que tem | Quem lê | Quem grava |
 |---|---|---|---|
-| `ocorrencias/{id}` | tipo, local, fotos, status, descrição (**sem dados pessoais**) | todos | público só **cria**, com campos validados; editar e excluir só a equipe |
-| `denunciantes/{id}` | nome, telefone, e-mail de quem denunciou (mesmo `id` da ocorrência) | só a equipe | público cria junto com a ocorrência; denúncia anônima não grava nada |
+| `fila/{id}` | denúncias à espera de aprovação, com os mesmos campos | só a equipe | público só **cria**, com campos validados e selo; aprovar e recusar só a equipe |
+| `ocorrencias/{id}` | aprovadas: tipo, local, fotos, status, descrição (**sem dados pessoais**) | todos | só a equipe |
+| `denunciantes/{id}` | nome, telefone, e-mail de quem denunciou (mesmo `id` da ocorrência) | só a equipe | público cria junto com a denúncia; denúncia anônima não grava nada |
 | `notasEquipe/{id}` | observações internas | só a equipe | só a equipe |
 | `config/selo` | segredo do selo (campo `segredo`) | ninguém pelo site; só as regras | **só pelo console** |
 | `equipe/{uid}` | lista de quem é da equipe | o próprio usuário | **só pelo console** |
@@ -16,6 +17,11 @@ Site estático (`index.html` = `ocorrencias_viarias.html`) com Firebase Firestor
 As regras ficam em [`firestore.rules`](firestore.rules). O CPF deixou de ser coletado.
 
 No Cloudflare ficam as fotos (R2, `ocorrencias-viarias`), uma cópia da lista pública e a contagem de envios (D1, `ocorrencias-viarias`; do endereço de internet só fica um resumo, por até 2 dias).
+
+## Aprovação antes de publicar
+A denúncia do público entra em `fila` e só aparece no site depois que a equipe aprova. Com a conta da equipe, o número na aba **Ocorrências** mostra quantas esperam; o filtro **Para aprovar** lista só elas. **Aprovar e publicar** passa a denúncia para `ocorrencias`; **Recusar e apagar** exclui a denúncia, os dados pessoais e as fotos. O que a própria equipe denuncia é publicado direto.
+
+Não há aviso por e-mail ou no celular: é preciso abrir o site. Quem consulta pelo protocolo não distingue uma denúncia em análise de uma recusada.
 
 ## Proteção contra envios em massa
 - Toda denúncia do público passa por `/api/envio`, que limita a 12 por hora e 40 por dia por conexão, e 400 por dia no total (`LIMITES` em `worker/index.js`). A equipe logada não tem limite.
