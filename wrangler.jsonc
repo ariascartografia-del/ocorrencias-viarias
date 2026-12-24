@@ -14,6 +14,7 @@
     "SITE": "https://ocorrencias.ariascartografia.com.br",
     "FIRESTORE": "https://firestore.googleapis.com/v1/projects/ocorrencias-viarias/databases/(default)/documents"
   },
+  "ai": { "binding": "IA" },
   "r2_buckets": [{ "binding": "FOTOS", "bucket_name": "ocorrencias-viarias" }],
   "d1_databases": [{ "binding": "USO", "database_name": "ocorrencias-viarias", "database_id": "29828d91-776e-4f85-941e-45268d39ef8f" }]
   // Segredo (não fica aqui): SEGREDO_SELO, igual ao campo "segredo" de config/selo no Firestore
