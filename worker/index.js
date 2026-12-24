@@ -5,6 +5,7 @@
  *   GET  /api/ocorrencias   lista pública, com cópia guardada para poupar o Firestore
  *   POST /api/envio         recebe as fotos, aplica os limites e devolve o selo
  *   POST /api/apagar-fotos  só a equipe
+ *   POST /api/avaliar-fotos só a equipe: a IA do Cloudflare diz se a foto mostra uma via
  *   GET  /fotos/...         fotos guardadas no R2
  *
  * Selo: sha256(id | fotos | SEGREDO_SELO). As regras do Firestore refazem a conta com o
@@ -21,6 +22,12 @@ const CAMPOS = ['protocolo', 'tipo', 'status', 'lat', 'lng', 'endereco', 'gravid
   'tipoVia', 'fluxo', 'desc', 'anonimo', 'fotos', 'reparoAnterior', 'protocoloAnterior', 'empresa',
   'data', 'dataResolucao', 'fotoResolucao', 'avaliacao', 'createdAt', 'updatedAt'];
 
+/* A pergunta é se aparece uma via, e não se há buraco: em muita denúncia boa o defeito mal se vê */
+const MODELO = '@cf/google/gemma-4-26b-a4b-it';
+const PERGUNTA = `Esta foto foi enviada a um site de denúncias de problemas no pavimento (buraco, afundamento, elevação) de ruas e calçadas.
+Diga se a foto mostra uma via: rua, asfalto, estrada, calçada, ciclovia ou acostamento, mesmo de longe, de perto, escura, tremida ou em captura de tela de mapa. Não é preciso ver o buraco.
+Responda só com JSON: {"via": true ou false, "motivo": "até 6 palavras em português dizendo o que a foto mostra"}`;
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -29,6 +36,7 @@ export default {
       if (url.pathname === '/api/ocorrencias' && req.method === 'GET') return await listar(req, env);
       if (url.pathname === '/api/envio' && req.method === 'POST') return await receber(req, env, url);
       if (url.pathname === '/api/apagar-fotos' && req.method === 'POST') return await apagar(req, env, url);
+      if (url.pathname === '/api/avaliar-fotos' && req.method === 'POST') return await avaliar(req, env, url);
       return erro(404, 'Não encontrado.');
     } catch (e) {
       console.error(url.pathname, e.stack || e);
@@ -125,15 +133,39 @@ async function receber(req, env, url) {
   return json({ fotos, selo: await sha256(`${id}|${fotos.join('|')}|${env.SEGREDO_SELO}`) });
 }
 
+/* Endereços recebidos da página → chaves do R2, só de fotos deste site */
+const chavesDasFotos = (env, fotos, max) => (Array.isArray(fotos) ? fotos : []).slice(0, max)
+  .filter(f => typeof f === 'string' && f.startsWith(`${env.SITE}/fotos/`))
+  .map(f => f.slice(env.SITE.length + 1));
+
 async function apagar(req, env, url) {
   if (!mesmaOrigem(req, url) || !await ehEquipe(req, env)) return erro(403, 'Só a equipe pode apagar fotos.');
-  const { fotos } = await req.json();
-  const chaves = (Array.isArray(fotos) ? fotos : []).slice(0, 10)
-    .filter(f => typeof f === 'string' && f.startsWith(`${env.SITE}/fotos/`))
-    .map(f => f.slice(env.SITE.length + 1));
+  const chaves = chavesDasFotos(env, (await req.json()).fotos, 10);
   if (chaves.length) await env.FOTOS.delete(chaves);
   await Promise.all(chaves.map(c => caches.default.delete(`${env.SITE}/${c}`)));
   return json({ apagadas: chaves.length });
+}
+
+/* ── Avaliação por IA ── só orienta a equipe; não aprova nem recusa.
+   Se a IA falhar ou a cota grátis do dia acabar, dá erro e a denúncia fica sem etiqueta */
+async function avaliar(req, env, url) {
+  if (!mesmaOrigem(req, url) || !await ehEquipe(req, env)) return erro(403, 'Só a equipe pode avaliar fotos.');
+  const chaves = chavesDasFotos(env, (await req.json()).fotos, 3);
+  if (!chaves.length) return erro(400, 'Nenhuma foto para avaliar.');
+  return json({ fotos: await Promise.all(chaves.map(c => avaliarFoto(env, c))) });
+}
+async function avaliarFoto(env, chave) {
+  const obj = await env.FOTOS.get(chave);
+  if (!obj) throw new Error('foto não encontrada: ' + chave);
+  const imagem = 'data:image/jpeg;base64,' + new Uint8Array(await obj.arrayBuffer()).toBase64();
+  const r = await env.IA.run(MODELO, {
+    messages: [{ role: 'user', content: [{ type: 'text', text: PERGUNTA }, { type: 'image_url', image_url: { url: imagem } }] }],
+    max_completion_tokens: 300, temperature: 0, chat_template_kwargs: { enable_thinking: false },
+  });
+  const texto = r.choices?.[0]?.message?.content || '';
+  const { via, motivo } = JSON.parse(texto.match(/\{[\s\S]*\}/)?.[0] || '{}');
+  if (typeof via !== 'boolean') throw new Error('resposta da IA fora do formato: ' + texto.slice(0, 200));
+  return { via, motivo: String(motivo || '').slice(0, 80) };
 }
 
 /* ── Lista pública ──

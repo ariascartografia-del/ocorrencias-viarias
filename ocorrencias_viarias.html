@@ -168,6 +168,7 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 .action-row{display:flex;gap:8px;margin-top:12px}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:3px 8px;border-radius:20px;white-space:nowrap;flex-shrink:0}
 .b-fila{background:var(--acao);color:#fff}
+.b-suspeita{background:var(--bgd);color:var(--cd);border:1px solid var(--bdd)}
 .b-pend{background:var(--bgw);color:var(--cw)}
 .b-prog{background:var(--bgi);color:var(--ci)}
 .b-done{background:var(--bgs);color:var(--cs)}
@@ -189,6 +190,7 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 .ik{color:var(--tx1);padding-right:16px;white-space:nowrap}
 .iv{font-weight:500;text-align:right}
 .info-box{background:var(--bg1);border-radius:var(--r2);padding:8px 12px;font-size:12px;color:var(--tx1);line-height:1.5}
+.info-box.suspeita{background:var(--bgd);color:var(--cd)}
 #mapa-leaflet{height:520px;border-radius:var(--r2);border:.5px solid var(--bd0);margin-bottom:10px}
 .map-estado{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;background:var(--bg1);border-radius:var(--r2);border:.5px solid var(--bd0);margin-bottom:10px;text-align:center}
 .map-estado i{font-size:28px;color:var(--tx1)}
@@ -770,7 +772,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
   </div>
   <div class="card">
     <div class="sec">Privacidade</div>
-    <p class="texto">Foto, local, descrição e data ficam públicos no mapa depois que a equipe responsável confere a denúncia. Nome, telefone e e-mail são opcionais e só aparecem para a equipe responsável. Você pode denunciar sem se identificar.</p>
+    <p class="texto">Foto, local, descrição e data ficam públicos no mapa depois que a equipe responsável confere a denúncia. Nome, telefone e e-mail são opcionais e só aparecem para a equipe responsável. Você pode denunciar sem se identificar. Na conferência, um programa de inteligência artificial analisa só a foto e avisa a equipe quando ela não parece mostrar uma rua; a decisão é sempre da equipe.</p>
   </div>
   <button class="act-btn largo" id="btn-login-sobre" onclick="cliqueLogin()"><i class="ti ti-lock" aria-hidden="true"></i> <span>Acesso da equipe</span></button>
 </section>
@@ -845,6 +847,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       </div>
     </div>
     <div class="info-box so-equipe" id="p-analise" style="margin-bottom:12px">Só a equipe vê esta denúncia. Confira se a foto mostra o problema e se o local está certo.</div>
+    <div class="info-box so-equipe" id="p-ia" style="margin-bottom:12px" role="status"></div>
     <div class="action-row so-equipe" style="margin-top:4px" id="p-aprovar">
       <button class="act-btn success" id="btn-aprovar" onclick="aprovarDenuncia()"><i class="ti ti-circle-check"></i> Aprovar e publicar</button>
     </div>
@@ -1009,6 +1012,7 @@ function juntarListas() {
   if (mGok) renderPins();
   atualizarPainel();
   atualizarAvisoMigracao();
+  mostrarAvaliacao(OCS.find(o => o._docId === _pidDocId));
 }
 async function carregarPublico() {
   try {
@@ -1030,7 +1034,35 @@ function ouvirFila() {
   return db.collection('fila').orderBy('createdAt', 'desc').onSnapshot(snap => {
     _fila = snap.docs.map(doc => ({ _docId: doc.id, ...doc.data(), status: 'analise' }));
     juntarListas();
+    avaliarFila();
   }, e => console.error('Fila:', e));
+}
+/* A IA olha as fotos da fila e o resultado fica em fila/{id}.avaliacaoIA. Só orienta a equipe.
+   Se falhar (cota do dia, por exemplo), a denúncia segue sem etiqueta até abrirem o site de novo */
+const _tentadas = new Set();
+async function avaliarFila() {
+  for (const { _docId: id, fotos, avaliacaoIA } of _fila) {
+    if (avaliacaoIA || !fotos?.length || _tentadas.has(id)) continue;
+    _tentadas.add(id);
+    try {
+      const r = await fetch('/api/avaliar-fotos', {
+        method: 'POST', body: JSON.stringify({ fotos }),
+        headers: { 'Content-Type': 'application/json', ...await cabecalhoEquipe() },
+      });
+      if (!r.ok) throw new Error('avaliar-fotos ' + r.status);
+      const suspeitas = (await r.json()).fotos.flatMap((f, i) =>
+        f.via ? [] : [(fotos.length > 1 ? `foto ${i + 1}: ` : '') + (f.motivo || 'não parece mostrar uma rua')]);
+      await db.collection('fila').doc(id).update({ avaliacaoIA: { suspeita: suspeitas.length > 0, motivo: suspeitas.join('; ') } });
+    } catch (e) { if (e.code !== 'not-found') console.error('Avaliação:', e); }   // not-found: já aprovada ou recusada
+  }
+}
+function mostrarAvaliacao(oc) {
+  const ia = oc?.status === 'analise' && oc.avaliacaoIA, el = document.getElementById('p-ia');
+  el.style.display = ia ? '' : 'none';
+  el.classList.toggle('suspeita', !!ia?.suspeita);
+  el.textContent = !ia ? '' : ia.suspeita
+    ? `Foto suspeita, segundo a IA: ${ia.motivo}. Ela pode errar; confira antes de recusar.`
+    : 'A IA achou que a foto mostra uma via. Ela não confere se há buraco.';
 }
 function falhaLeitura(e) {
   console.error('Ocorrências:', e);
@@ -1587,7 +1619,7 @@ function renderLista() {
       ${thumb}
       <div class="rinfo">
         <div class="raddr">${esc(oc.endereco || '—')}</div>
-        <div class="rmeta"><span class="badge b-${esc(oc.tipo)}">${esc(LTIPO[oc.tipo] || oc.tipo)}</span>#${esc(oc.protocolo || oc._docId.slice(-6))} · ${esc(oc.data || '—')}</div>
+        <div class="rmeta"><span class="badge b-${esc(oc.tipo)}">${esc(LTIPO[oc.tipo] || oc.tipo)}</span>${oc.status !== 'analise' || !oc.avaliacaoIA ? '' : oc.avaliacaoIA.suspeita ? '<span class="badge b-suspeita">Foto suspeita</span>' : '<span class="badge b-done">Foto parece ok</span>'}#${esc(oc.protocolo || oc._docId.slice(-6))} · ${esc(oc.data || '—')}</div>
       </div>
       <span class="badge ${BSTATUS[oc.status]||'b-pend'}">${LSTATUS[oc.status]||'Pendente'}</span>
     </div>`;
@@ -1939,6 +1971,7 @@ function abrirPainel(docId, editar) {
   document.getElementById('p-email').textContent = oc.anonimo ? '—' : (den.email || legado.email || '—');
   const analise = oc.status === 'analise';
   document.getElementById('p-analise').style.display  = analise ? '' : 'none';
+  mostrarAvaliacao(oc);
   document.getElementById('p-aprovar').style.display  = analise ? '' : 'none';
   document.getElementById('p-resolver').style.display = analise ? 'none' : '';
   document.getElementById('btn-excluir').innerHTML = `<i class="ti ti-trash"></i> ${analise ? 'Recusar e apagar' : 'Excluir ocorrência'}`;
@@ -2072,7 +2105,7 @@ async function aprovarDenuncia() {
     await db.runTransaction(async t => {
       const doc = await t.get(naFila);
       if (!doc.exists) throw new Error('Esta denúncia já foi analisada.');
-      const { selo, ...dados } = doc.data();
+      const { selo, avaliacaoIA, ...dados } = doc.data();
       t.set(db.collection('ocorrencias').doc(id), { ...dados, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
       t.delete(naFila);
     });

@@ -23,6 +23,11 @@ A denúncia do público entra em `fila` e só aparece no site depois que a equip
 
 Não há aviso por e-mail ou no celular: é preciso abrir o site. Quem consulta pelo protocolo não distingue uma denúncia em análise de uma recusada.
 
+### Avaliação das fotos por IA
+Quando a equipe abre o site, cada denúncia da fila que ainda não foi avaliada tem as fotos analisadas pela IA do Cloudflare (`/api/avaliar-fotos`, modelo em `MODELO`, em `worker/index.js`). O resultado fica em `fila/{id}.avaliacaoIA` e aparece como **Foto parece ok** ou **Foto suspeita**. Ele só orienta: a IA não aprova nem recusa, e some quando a denúncia é aprovada.
+
+A pergunta feita é se a foto mostra uma via, não se há buraco. Cada foto gasta cerca de 4 dos 10.000 créditos grátis por dia (medido em 24/12/2026). Se a cota acabar ou a IA falhar, a denúncia fica sem etiqueta e a aprovação funciona normalmente.
+
 ## Proteção contra envios em massa
 - Toda denúncia do público passa por `/api/envio`, que limita a 12 por hora e 40 por dia por conexão, e 400 por dia no total (`LIMITES` em `worker/index.js`). A equipe logada não tem limite.
 - O servidor devolve um **selo** que vale só para aquela denúncia com aquelas fotos. As regras do Firestore recusam denúncia sem selo, então não adianta gravar direto no banco.
