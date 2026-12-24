@@ -167,6 +167,7 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 .act-btn:disabled{opacity:.5;cursor:not-allowed}
 .action-row{display:flex;gap:8px;margin-top:12px}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:3px 8px;border-radius:20px;white-space:nowrap;flex-shrink:0}
+.b-fila{background:var(--acao);color:#fff}
 .b-pend{background:var(--bgw);color:var(--cw)}
 .b-prog{background:var(--bgi);color:var(--ci)}
 .b-done{background:var(--bgs);color:var(--cs)}
@@ -296,6 +297,8 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 .leg-item{font-size:12px}
 .leg-item>i{width:9px;height:9px;border-radius:50%}
 .btn-local{position:absolute;left:12px;bottom:28px;z-index:10;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border:.5px solid var(--bd1);border-radius:50%;background:var(--bg0);color:var(--ci);font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.conta{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acao);color:#fff;font:600 11px/18px var(--font);text-align:center}
+.conta[hidden]{display:none}
 .btn-fundo{min-height:40px;padding:0 14px;border:none;border-radius:var(--r2);background:var(--bg0);color:var(--tx0);font:600 13px/1 var(--font);cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .popup-aqui .leaflet-popup-content{margin:0;padding:10px}
 
@@ -376,7 +379,9 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
   .so-largo{display:none}
   .nav-tabs{position:fixed;left:0;right:0;bottom:0;height:var(--nav);padding-bottom:env(safe-area-inset-bottom);background:var(--bg0);border-top:.5px solid var(--bd1);overflow:visible}
   .tab-btn{flex:1;flex-direction:column;justify-content:center;gap:3px;height:58px;padding:0;font-size:12px;border-bottom:none}
+  .tab-btn{position:relative}
   .tab-btn i{font-size:23px}
+  .conta{position:absolute;top:5px;left:calc(50% + 6px)}
   body:not(.modo-mapa) .app-body{padding:16px 16px calc(var(--nav) + 84px)}
   .cta-flutuante{display:inline-flex;position:fixed;right:14px;bottom:calc(var(--nav) + 14px);z-index:150;height:50px;border-radius:25px;box-shadow:0 3px 14px rgba(0,0,0,.35)}
   .btn-local{bottom:16px;width:50px;height:50px}
@@ -425,7 +430,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
     <!-- No computador fica no topo; no celular, fixa embaixo -->
     <nav class="nav-tabs" aria-label="Principal">
       <button class="tab-btn active" data-tela="mapa" onclick="go('mapa')"><i class="ti ti-map" aria-hidden="true"></i> Mapa</button>
-      <button class="tab-btn" data-tela="painel" onclick="go('painel')"><i class="ti ti-list" aria-hidden="true"></i> Ocorrências</button>
+      <button class="tab-btn" data-tela="painel" onclick="go('painel')"><i class="ti ti-list" aria-hidden="true"></i> Ocorrências <b class="conta so-equipe" id="conta-fila" hidden></b></button>
       <button class="tab-btn" data-tela="sobre" onclick="go('sobre')"><i class="ti ti-info-circle" aria-hidden="true"></i> Sobre</button>
     </nav>
     <button class="btn-cta cta-topo" onclick="denunciar()"><i class="ti ti-camera" aria-hidden="true"></i> Denunciar um problema</button>
@@ -608,7 +613,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
         <div class="field"><label for="inp-tel">Telefone ou WhatsApp</label><input id="inp-tel" type="tel" maxlength="30" autocomplete="tel" placeholder="(18) 99999-0000"></div>
         <div class="field"><label for="inp-email">E-mail</label><input id="inp-email" type="email" maxlength="120" autocomplete="email"></div>
       </div>
-      <div class="info-box"><strong>O que fica público:</strong> foto, local, descrição e data. Seu nome, telefone e e-mail só aparecem para a equipe responsável, para falar com você sobre esta ocorrência.</div>
+      <div class="info-box"><strong>O que fica público:</strong> foto, local, descrição e data, depois que a equipe responsável conferir. Seu nome, telefone e e-mail só aparecem para a equipe responsável, para falar com você sobre esta ocorrência.</div>
     </div>
     <p class="erro-campo" id="erro-envio" role="alert"></p>
   </div>
@@ -620,9 +625,9 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       <p>Guarde o número do protocolo:</p>
       <div class="protocolo" id="ok-proto"></div>
       <button type="button" class="act-btn largo" id="btn-copiar" onclick="copiarProtocolo()"><i class="ti ti-copy" aria-hidden="true"></i> Copiar número</button>
-      <p class="ajuda">Com ele você acompanha a situação na busca da tela Ocorrências.</p>
+      <p class="ajuda"><span id="ok-aviso"></span></p>
     </div>
-    <button type="button" class="btn-cta largo" onclick="verEnviada()"><i class="ti ti-map" aria-hidden="true"></i> Ver no mapa</button>
+    <button type="button" class="btn-cta largo so-equipe" onclick="verEnviada()"><i class="ti ti-map" aria-hidden="true"></i> Ver no mapa</button>
     <button type="button" class="act-btn largo" onclick="irPasso(1)">Fazer outra denúncia</button>
   </div>
 
@@ -639,7 +644,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
     <!-- Filtros: os mesmos valem para o mapa e para a lista -->
     <div class="mapa-toolbar">
       <select class="filtro" data-filtro="tipo" aria-label="Filtrar por tipo" onchange="mudarFiltro('tipo',this.value)"><option value="">Tipo: todos</option><option value="buraco">Buracos</option><option value="afunda">Afundamentos</option><option value="protu">Protuberâncias</option></select>
-      <select class="filtro" data-filtro="status" aria-label="Filtrar por situação" onchange="mudarFiltro('status',this.value)"><option value="">Situação: todas</option><option value="pendente">Pendentes</option><option value="execucao">Em execução</option><option value="resolvido">Resolvidas</option><option value="qualidade">A refazer</option></select>
+      <select class="filtro" data-filtro="status" aria-label="Filtrar por situação" onchange="mudarFiltro('status',this.value)"><option value="">Situação: todas</option><option class="so-equipe" value="analise">Em análise</option><option value="pendente">Pendentes</option><option value="execucao">Em execução</option><option value="resolvido">Resolvidas</option><option value="qualidade">A refazer</option></select>
     </div>
     <div class="mapa-legenda"><span class="leg-item"><i style="background:#D94646"></i>Buraco</span><span class="leg-item"><i style="background:#D88A10"></i>Afundamento</span><span class="leg-item"><i style="background:#2E7EC4"></i>Protuberância</span><span class="leg-item"><i style="background:#1D9E75"></i>Resolvida</span></div>
     <button class="btn-local" aria-label="Ir para minha localização" title="Minha localização" onclick="centralizarUsuario()"><i class="ti ti-current-location" aria-hidden="true"></i></button>
@@ -765,7 +770,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
   </div>
   <div class="card">
     <div class="sec">Privacidade</div>
-    <p class="texto">Foto, local, descrição e data ficam públicos no mapa. Nome, telefone e e-mail são opcionais e só aparecem para a equipe responsável. Você pode denunciar sem se identificar.</p>
+    <p class="texto">Foto, local, descrição e data ficam públicos no mapa depois que a equipe responsável confere a denúncia. Nome, telefone e e-mail são opcionais e só aparecem para a equipe responsável. Você pode denunciar sem se identificar.</p>
   </div>
   <button class="act-btn largo" id="btn-login-sobre" onclick="cliqueLogin()"><i class="ti ti-lock" aria-hidden="true"></i> <span>Acesso da equipe</span></button>
 </section>
@@ -839,13 +844,16 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
         <button class="act-btn success" onclick="salvarPainel()"><i class="ti ti-circle-check"></i> Salvar</button>
       </div>
     </div>
-    <div class="action-row so-equipe" style="margin-top:4px">
+    <div class="info-box so-equipe" id="p-analise" style="margin-bottom:12px">Só a equipe vê esta denúncia. Confira se a foto mostra o problema e se o local está certo.</div>
+    <div class="action-row so-equipe" style="margin-top:4px" id="p-aprovar">
+      <button class="act-btn success" id="btn-aprovar" onclick="aprovarDenuncia()"><i class="ti ti-circle-check"></i> Aprovar e publicar</button>
+    </div>
+    <div class="action-row so-equipe" style="margin-top:4px" id="p-resolver">
       <button class="act-btn" onclick="abrirResolucao()"><i class="ti ti-circle-check"></i> Registrar resolução</button>
     </div>
     <div class="action-row so-equipe" style="margin-top:6px">
       <button class="act-btn" id="btn-excluir" onclick="excluirOcorrencia()"
         style="color:var(--cd);border-color:var(--bdd);flex:1">
-        <i class="ti ti-trash"></i> Excluir ocorrência
       </button>
     </div>
   </div>
@@ -967,8 +975,8 @@ function dataLocalISO(d) {
 
 /* ── LABELS ── */
 const LTIPO   = {buraco:'Buraco',afunda:'Afundamento',protu:'Protuberância'};
-const LSTATUS = {pendente:'Pendente',execucao:'Em execução',resolvido:'Resolvido',qualidade:'A refazer'};
-const BSTATUS = {pendente:'b-pend',execucao:'b-prog',resolvido:'b-done',qualidade:'b-qual'};
+const LSTATUS = {analise:'Em análise',pendente:'Pendente',execucao:'Em execução',resolvido:'Resolvido',qualidade:'A refazer'};
+const BSTATUS = {analise:'b-fila',pendente:'b-pend',execucao:'b-prog',resolvido:'b-done',qualidade:'b-qual'};
 const LVIA    = {pista:'Pista de rolamento',acostamento:'Acostamento',calcada:'Calçada',ciclovia:'Ciclovia'};
 const LAVAL   = {adequado:'Reparo adequado',provisorio:'Reparo provisório',ressalvas:'Reparo com ressalvas'};
 const GRAV    = {alta:'Alto',media:'Médio',baixa:'Baixo'};
@@ -982,12 +990,22 @@ const CORD    = {pendente:'#D88A10',execucao:'#1A6AB8',resolvido:'#0F6E56',quali
    não custa leituras no banco. Equipe: direto do Firestore, em tempo real.
 ════════════════════════════════════════════════════════ */
 let _lidaEm = 0, _ultimaLista = '';
-let _minhas = [];   // denúncias enviadas agora, até aparecerem na lista do servidor
+let _publicas = [];  // aprovadas
+let _fila = [];      // à espera de aprovação: só a equipe recebe
 
 function receberLista(lista) {
-  _minhas = _minhas.filter(m => !lista.some(o => o._docId === m._docId));
-  OCS = [..._minhas, ...lista];
+  _publicas = lista;
   _carregou = true;
+  juntarListas();
+}
+/* A denúncia na fila entra na tela da equipe com a situação "analise", que não existe no banco */
+function juntarListas() {
+  OCS = [..._fila, ..._publicas];
+  const conta = document.getElementById('conta-fila');
+  conta.textContent = _fila.length;
+  conta.hidden = !_fila.length;
+  conta.setAttribute('aria-label', _fila.length + ' para aprovar');
+  if (!_carregou) return;
   if (mGok) renderPins();
   atualizarPainel();
   atualizarAvisoMigracao();
@@ -1008,6 +1026,12 @@ function ouvirTudo() {
   return db.collection('ocorrencias').orderBy('createdAt', 'desc')
     .onSnapshot(snap => receberLista(snap.docs.map(doc => ({ _docId: doc.id, ...doc.data() }))), falhaLeitura);
 }
+function ouvirFila() {
+  return db.collection('fila').orderBy('createdAt', 'desc').onSnapshot(snap => {
+    _fila = snap.docs.map(doc => ({ _docId: doc.id, ...doc.data(), status: 'analise' }));
+    juntarListas();
+  }, e => console.error('Fila:', e));
+}
 function falhaLeitura(e) {
   console.error('Ocorrências:', e);
   if (!_carregou) document.getElementById('painel-lista').innerHTML =
@@ -1027,7 +1051,7 @@ let _unsubEquipe = [];
 async function atualizarSessao(user) {
   _unsubEquipe.forEach(f => f());
   _unsubEquipe = [];
-  DEN = {}; NOTAS = {};
+  DEN = {}; NOTAS = {}; _fila = [];
   EQUIPE = false;
   if (user) {
     try {
@@ -1044,8 +1068,10 @@ async function atualizarSessao(user) {
         else alvo[ch.doc.id] = ch.doc.data();
       });
     }, err => console.error(col + ':', err));
-    _unsubEquipe = [ouvirTudo(), ouvir('denunciantes', DEN), ouvir('notasEquipe', NOTAS)];
+    _unsubEquipe = [ouvirTudo(), ouvirFila(), ouvir('denunciantes', DEN), ouvir('notasEquipe', NOTAS)];
   } else {
+    if (filtro.status === 'analise') mudarFiltro('status', '');
+    juntarListas();
     _ultimaLista = '';
     carregarPublico();
   }
@@ -1373,13 +1399,14 @@ async function enviarDenuncia() {
   try {
     /* 1. Fotos */
     mostrarLoading('Comprimindo e enviando fotos…');
-    const ocRef = db.collection('ocorrencias').doc();
+    /* Público: entra na fila e só aparece depois de aprovada. Equipe: publica direto */
+    const ocRef = db.collection(EQUIPE ? 'ocorrencias' : 'fila').doc();
     const { fotos, selo } = await enviarFotos(ocRef.id, fotosArq.filter(Boolean));
 
     /* 2. Gera protocolo */
     const protocolo = gerarProtocolo();
 
-    /* 3. Salva no Firestore: ocorrência pública + dados pessoais na coleção restrita,
+    /* 3. Salva no Firestore: denúncia + dados pessoais na coleção restrita,
           no mesmo batch (as regras exigem). Denúncia anônima não grava dados pessoais. */
     const agora   = firebase.firestore.FieldValue.serverTimestamp();
     const anonimo = document.getElementById('anon').checked;
@@ -1390,7 +1417,7 @@ async function enviarDenuncia() {
       fluxo:    document.getElementById('sel-fluxo').value,
     }).filter(([, v]) => v));
     const batch   = db.batch();
-    const oc = {
+    batch.set(ocRef, {
       protocolo,
       tipo:              selTipoVal,
       status:            'pendente',
@@ -1408,8 +1435,7 @@ async function enviarDenuncia() {
       data:              new Date().toLocaleDateString('pt-BR'),
       createdAt:         agora,
       updatedAt:         agora,
-    };
-    batch.set(ocRef, oc);
+    });
     const nome     = document.getElementById('inp-nome').value.trim();
     const telefone = document.getElementById('inp-tel').value.trim();
     const email    = document.getElementById('inp-email').value.trim();
@@ -1420,10 +1446,9 @@ async function enviarDenuncia() {
 
     ocultarLoading();
     _okDocId = ocRef.id;
-    if (!EQUIPE) {  // a lista pública demora até um minuto para trazer
-      _minhas.unshift({ ...oc, _docId: ocRef.id });
-      receberLista(OCS.filter(o => !_minhas.some(m => m._docId === o._docId)));
-    }
+    document.getElementById('ok-aviso').textContent = EQUIPE
+      ? 'A denúncia já está publicada.'
+      : 'A equipe responsável vai conferir a foto e o local. Depois disso a denúncia aparece no mapa, e você acompanha a situação buscando este número na tela Ocorrências.';
     document.getElementById('ok-proto').textContent = protocolo;
     resetarFormulario();
     irPasso('ok');
@@ -1540,14 +1565,16 @@ function renderLista() {
   const itens   = achadas.slice(0, _listaMax);
 
   /* As fichas de situação contam o que a busca e o tipo deixaram passar */
-  document.getElementById('chips-status').innerHTML = SITUACOES.map(([v, nome]) =>
+  const situacoes = EQUIPE ? [['analise', 'Para aprovar'], ...SITUACOES] : SITUACOES;
+  document.getElementById('chips-status').innerHTML = situacoes.map(([v, nome]) =>
     `<button type="button" class="chip" aria-pressed="${v === filtro.status}" data-v="${v}">${nome} <b>${v ? base.filter(o => o.status === v).length : base.length}</b></button>`).join('');
   document.getElementById('lista-titulo').textContent = achadas.length === 1 ? '1 ocorrência' : `${achadas.length} ocorrências`;
   document.getElementById('btn-mais').style.display = achadas.length > itens.length ? '' : 'none';
 
   if (!itens.length) {
     lista.innerHTML = `<div class="lista-vazia">${!OCS.length ? 'Nenhuma ocorrência registrada ainda.'
-      : termos.length ? 'Nada encontrado. Confira o número ou tente o nome da rua.'
+      : termos.length ? 'Nada encontrado. Confira o número ou tente o nome da rua.' + (EQUIPE ? '' : ' Denúncias novas só aparecem depois que a equipe confere.')
+      : filtro.status === 'analise' ? 'Nenhuma denúncia esperando aprovação.'
       : 'Nenhuma ocorrência com esse filtro.'}</div>`;
     return;
   }
@@ -1800,7 +1827,7 @@ function popupHTML(oc) {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Detalhes
       </button>
       <button class="popup-btn primary so-equipe" data-acao="editar">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Editar
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>${oc.status === 'analise' ? 'Analisar' : 'Editar'}
       </button>
     </div>
   </div>`;
@@ -1910,10 +1937,15 @@ function abrirPainel(docId, editar) {
   document.getElementById('p-den').textContent   = oc.anonimo ? 'Anônimo' : (den.nome || legado.denunciante || '—');
   document.getElementById('p-tel').textContent   = oc.anonimo ? '—' : (den.telefone || legado.telefone || '—');
   document.getElementById('p-email').textContent = oc.anonimo ? '—' : (den.email || legado.email || '—');
-  document.getElementById('p-sel-status').value  = oc.status || 'pendente';
+  const analise = oc.status === 'analise';
+  document.getElementById('p-analise').style.display  = analise ? '' : 'none';
+  document.getElementById('p-aprovar').style.display  = analise ? '' : 'none';
+  document.getElementById('p-resolver').style.display = analise ? 'none' : '';
+  document.getElementById('btn-excluir').innerHTML = `<i class="ti ti-trash"></i> ${analise ? 'Recusar e apagar' : 'Excluir ocorrência'}`;
+  document.getElementById('p-sel-status').value  = analise ? 'pendente' : oc.status || 'pendente';
   document.getElementById('p-sel-empresa').value = oc.empresa || '';
   document.getElementById('p-obs').value         = EQUIPE ? ((NOTAS[docId] || {}).observacao || legado.observacao || '') : '';
-  document.getElementById('p-edit').style.display = editar ? '' : 'none';
+  document.getElementById('p-edit').style.display = editar && !analise ? '' : 'none';
 
   /* Fotos: com reparo, antes e depois lado a lado; ampliadas, passam em sequência */
   const temReparo = oc.status === 'resolvido' && !!oc.fotoResolucao;
@@ -2030,14 +2062,39 @@ function cancelarResolucao() {
   go('painel');
 }
 
-/* ── Excluir ocorrência do Firestore ── */
+/* ── Aprovar: passa da fila para ocorrencias, que é o que o público vê ── */
+async function aprovarDenuncia() {
+  if (!FIREBASE_OK || !EQUIPE || !_pidDocId) return;
+  const id = _pidDocId, btn = document.getElementById('btn-aprovar');
+  btn.disabled = true;
+  try {
+    const naFila = db.collection('fila').doc(id);
+    await db.runTransaction(async t => {
+      const doc = await t.get(naFila);
+      if (!doc.exists) throw new Error('Esta denúncia já foi analisada.');
+      const { selo, ...dados } = doc.data();
+      t.set(db.collection('ocorrencias').doc(id), { ...dados, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      t.delete(naFila);
+    });
+    fecharPainel();
+    toast('Aprovada. O público vê em até um minuto.');
+  } catch(e) {
+    alert('Erro ao aprovar: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ── Excluir ocorrência, ou recusar denúncia que está na fila ── */
 async function excluirOcorrencia() {
   if (!FIREBASE_OK || !EQUIPE || !_pidDocId) return;
   const oc = OCS.find(o => o._docId === _pidDocId);
   const proto = oc?.protocolo || _pidDocId.slice(-6);
 
+  const analise = oc?.status === 'analise';
+
   const confirmado = confirm(
-    `⚠️ Excluir ocorrência #${proto}?\n\n` +
+    `⚠️ ${analise ? 'Recusar e apagar a denúncia' : 'Excluir ocorrência'} #${proto}?\n\n` +
     `Endereço: ${oc?.endereco || '—'}\n` +
     `Tipo: ${LTIPO[oc?.tipo] || '—'}\n\n` +
     `Esta ação não pode ser desfeita.`
@@ -2045,22 +2102,23 @@ async function excluirOcorrencia() {
   if (!confirmado) return;
 
   const btn = document.getElementById('btn-excluir');
+  const rotulo = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<i class="ti ti-loader" style="animation:spin 1s linear infinite"></i> Excluindo…';
+  btn.innerHTML = '<i class="ti ti-loader" style="animation:spin 1s linear infinite"></i> Apagando…';
 
   try {
     /* Apaga junto os dados pessoais e as notas internas */
     const batch = db.batch();
-    ['ocorrencias','denunciantes','notasEquipe'].forEach(col => batch.delete(db.collection(col).doc(_pidDocId)));
+    [analise ? 'fila' : 'ocorrencias','denunciantes','notasEquipe'].forEach(col => batch.delete(db.collection(col).doc(_pidDocId)));
     await batch.commit();
     apagarFotos([...(oc?.fotos || []), oc?.fotoResolucao]);
     fecharPainel();
-    toast(`🗑️ Ocorrência #${proto} excluída`);
+    toast(analise ? `Denúncia #${proto} recusada e apagada` : `🗑️ Ocorrência #${proto} excluída`);
   } catch(e) {
     alert('Erro ao excluir: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="ti ti-trash"></i> Excluir ocorrência';
+    btn.innerHTML = rotulo;
   }
 }
 /* As fotos antigas, do ImgBB, não são apagadas por aqui */

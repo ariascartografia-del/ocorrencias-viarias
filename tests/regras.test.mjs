@@ -56,10 +56,10 @@ function ocorrencia(extra = {}) {
   };
 }
 
-/* Envio igual ao do site: ocorrência + dados pessoais no mesmo batch */
+/* Envio igual ao do site: denúncia na fila + dados pessoais no mesmo batch */
 function envio(db, id, oc, den) {
   const b = writeBatch(db);
-  b.set(doc(db, 'ocorrencias', id), { selo: selo(id, oc.fotos), ...oc });
+  b.set(doc(db, 'fila', id), { selo: selo(id, oc.fotos), ...oc });
   if (den) b.set(doc(db, 'denunciantes', id), { createdAt: serverTimestamp(), ...den });
   return b.commit();
 }
@@ -124,7 +124,7 @@ test('validação de campos da ocorrência', async () => {
 test('público só cria com o selo certo para o id e as fotos', async () => {
   const db = publico();
   await assertSucceeds(envio(db, 's0', ocorrencia({ fotos: [FOTO, FOTO + '2', FOTO + '3'] })));
-  await assertFails(setDoc(doc(db, 'ocorrencias', 's1'), ocorrencia()));                               // sem selo
+  await assertFails(setDoc(doc(db, 'fila', 's1'), ocorrencia()));                               // sem selo
   await assertFails(envio(db, 's2', ocorrencia({ selo: 'a'.repeat(64) })));                            // inventado
   await assertFails(envio(db, 's3', ocorrencia({ selo: selo('s0', [FOTO]) })));                        // de outra denúncia
   await assertFails(envio(db, 's4', ocorrencia({ fotos: ['https://evil.com/x.jpg'], selo: selo('s4', [FOTO]) }))); // fotos trocadas
@@ -135,6 +135,38 @@ test('ninguém lê nem grava o segredo do selo', async () => {
     await assertFails(getDoc(doc(db, 'config', 'selo')));
     await assertFails(setDoc(doc(db, 'config', 'selo'), { segredo: 'x' }));
   }
+});
+
+/* ── Aprovação ── */
+test('público NÃO publica direto em ocorrencias, nem com selo válido', async () => {
+  for (const db of [publico(), intruso()])
+    await assertFails(setDoc(doc(db, 'ocorrencias', 'd1'), { selo: selo('d1', [FOTO]), ...ocorrencia() }));
+});
+test('só a equipe lê, altera ou apaga a fila', async () => {
+  await assertSucceeds(envio(publico(), 'f1', ocorrencia()));
+  for (const db of [publico(), intruso()]) {
+    await assertFails(getDoc(doc(db, 'fila', 'f1')));
+    await assertFails(getDocs(collection(db, 'fila')));
+    await assertFails(updateDoc(doc(db, 'fila', 'f1'), { desc: 'x' }));
+    await assertFails(deleteDoc(doc(db, 'fila', 'f1')));
+  }
+  await assertSucceeds(getDocs(collection(equipe(), 'fila')));
+});
+test('público NÃO reenvia denúncia que está na fila nem uma já aprovada', async () => {
+  await assertSucceeds(envio(publico(), 'f2', ocorrencia()));
+  await assertFails(envio(publico(), 'f2', ocorrencia({ desc: 'outra' })));
+  await assertFails(envio(publico(), 'existente', ocorrencia()));
+});
+test('equipe aprova: passa da fila para ocorrencias, e o público lê', async () => {
+  await assertSucceeds(envio(publico(), 'f3', ocorrencia(), { nome: 'João' }));
+  const db = equipe();
+  const { selo: _, ...dados } = (await getDoc(doc(db, 'fila', 'f3'))).data();
+  const b = writeBatch(db);
+  b.set(doc(db, 'ocorrencias', 'f3'), { ...dados, updatedAt: serverTimestamp() });
+  b.delete(doc(db, 'fila', 'f3'));
+  await assertSucceeds(b.commit());
+  await assertSucceeds(getDoc(doc(publico(), 'ocorrencias', 'f3')));
+  await assertFails(getDoc(doc(publico(), 'denunciantes', 'f3')));
 });
 
 /* ── Alterações ── */
