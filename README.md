@@ -62,6 +62,8 @@ O endereço antigo do GitHub Pages só redireciona para o novo; ele publica a br
 
 **Aplicativo no celular:** o site pode ser instalado (`manifest.webmanifest` e `icons/`). No Android, pelo botão **Instalar** ou pelo menu do Chrome; no iPhone, em Compartilhar → *Adicionar à Tela de Início*. Precisa de internet para funcionar.
 
+**Câmera e rota:** no celular e no tablet, **Tirar foto** abre a câmera direto (`capture` no campo de arquivo) e a galeria fica em **Escolher da galeria**; no computador há só **Escolher foto**. **Navegar** usa o link oficial do Google Maps (`urlRota` em `index.html`): abre o aplicativo no celular e o site no computador.
+
 **Ícones:** o site usa uma fonte reduzida (`icons/ti.woff2`) só com os ícones que aparecem nele. Ao usar um ícone novo, rode `python ferramentas/gerar-icones.py` (instruções no próprio arquivo) e faça o commit.
 
 ### 4. Publicar as regras do Firestore

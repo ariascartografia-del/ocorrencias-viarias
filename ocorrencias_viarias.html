@@ -40,6 +40,7 @@
 .ti-map:before{content:"\eae9"}
 .ti-map-pin:before{content:"\eae8"}
 .ti-map-pin-off:before{content:"\ecf3"}
+.ti-navigation:before{content:"\f2c8"}
 .ti-photo:before{content:"\eb0a"}
 .ti-plus:before{content:"\eb0b"}
 .ti-road-off:before{content:"\f191"}
@@ -120,6 +121,12 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 /* Textos próprios para toque e para mouse */
 .so-toque{display:none}
 @media(pointer:coarse){.so-toque{display:inline}.so-mouse{display:none}}
+/* Celular e tablet: o quadro da foto abre a câmera e a galeria fica num botão à parte */
+.so-camera{display:none}
+.tem-camera .so-camera{display:inline}
+.tem-camera .sem-camera{display:none}
+.act-btn.btn-galeria{display:none;min-height:48px;margin-bottom:10px;font-size:15px}
+.tem-camera .btn-galeria:not([hidden]){display:flex}
 .leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx1)}
 .card{background:var(--bg0);border:.5px solid var(--bd0);border-radius:var(--r3);padding:16px 18px;margin-bottom:12px}
 .sec{font-size:15px;font-weight:600;color:var(--tx0);margin-bottom:12px;display:flex;align-items:center;gap:6px}
@@ -227,9 +234,13 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 .popup-foto{width:100%;height:130px;border-radius:6px;margin-bottom:10px;background-size:cover;background-position:center;background-color:#eee;display:none;position:relative;overflow:hidden}
 /* Ícone de lupa sobre a foto para indicar que é clicável */
 .popup-foto::after{content:"🔍";position:absolute;bottom:6px;right:8px;font-size:16px;opacity:.85;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-.popup-footer{display:flex;gap:6px}
+.popup-footer{display:flex;flex-wrap:wrap;gap:6px}
 .popup-btn{flex:1;padding:7px 0;border-radius:6px;border:.5px solid rgba(0,0,0,.15);font-size:12px;font-weight:500;cursor:pointer;background:transparent;color:#1c1c1a;display:flex;align-items:center;justify-content:center;gap:5px}
 .popup-btn.primary{background:#1A6AB8;color:#fff;border-color:transparent}
+.leaflet-container a.popup-btn{color:#fff;text-decoration:none}
+.is-equipe .popup-btn.rota{flex-basis:100%}
+a.btn-gps{text-decoration:none}
+.acoes-local{display:flex;flex-wrap:wrap;gap:8px}
 /* painel lateral */
 .side-panel{position:fixed;top:0;right:-400px;width:360px;height:100vh;background:var(--bg0);border-left:.5px solid var(--bd0);z-index:9000;transition:right .28s cubic-bezier(.4,0,.2,1);overflow-y:auto}
 .side-panel.open{box-shadow:-6px 0 24px rgba(0,0,0,.12)}
@@ -458,24 +469,26 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       <div class="sec">Foto do problema</div>
       <div class="fotos-grid">
         <div class="foto-slot" id="slot-1">
-          <label for="foto-1"><i class="ti ti-camera" aria-hidden="true"></i><span>Tirar ou escolher foto</span></label>
-          <input type="file" id="foto-1" accept="image/*" onchange="selecionarFoto(1,this)">
+          <label for="foto-1"><i class="ti ti-camera" aria-hidden="true"></i><span class="so-camera">Tirar foto</span><span class="sem-camera">Escolher foto</span></label>
+          <input type="file" id="foto-1" accept="image/*" data-camera onchange="selecionarFoto(1,this)">
           <div class="foto-preview" id="prev-1"></div>
           <div class="foto-ok" id="ok-1"><i class="ti ti-check" aria-hidden="true"></i></div>
         </div>
         <div class="foto-slot" id="slot-2" hidden>
           <label for="foto-2"><i class="ti ti-plus" aria-hidden="true"></i><span>Outra foto</span></label>
-          <input type="file" id="foto-2" accept="image/*" onchange="selecionarFoto(2,this)">
+          <input type="file" id="foto-2" accept="image/*" data-camera onchange="selecionarFoto(2,this)">
           <div class="foto-preview" id="prev-2"></div>
           <div class="foto-ok" id="ok-2"><i class="ti ti-check" aria-hidden="true"></i></div>
         </div>
         <div class="foto-slot" id="slot-3" hidden>
           <label for="foto-3"><i class="ti ti-plus" aria-hidden="true"></i><span>Outra foto</span></label>
-          <input type="file" id="foto-3" accept="image/*" onchange="selecionarFoto(3,this)">
+          <input type="file" id="foto-3" accept="image/*" data-camera onchange="selecionarFoto(3,this)">
           <div class="foto-preview" id="prev-3"></div>
           <div class="foto-ok" id="ok-3"><i class="ti ti-check" aria-hidden="true"></i></div>
         </div>
       </div>
+      <button type="button" class="act-btn largo btn-galeria" id="btn-galeria" onclick="document.getElementById('foto-galeria').click()"><i class="ti ti-photo" aria-hidden="true"></i> Escolher da galeria</button>
+      <input type="file" id="foto-galeria" accept="image/*" hidden onchange="fotoDaGaleria(this)">
       <p class="ajuda">Se puder, inclua algo que mostre o tamanho, como um pé ou uma garrafa. Evite rostos e placas de veículos.</p>
       <p class="erro-campo" id="erro-foto" role="alert"></p>
     </div>
@@ -718,14 +731,16 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
         <div class="foto-slot" style="width:100%;height:96px">
           <label for="res-foto" style="width:100%;height:100%;border-radius:var(--r2);border:1.5px dashed var(--bds);background:rgba(29,158,117,.07)">
             <i class="ti ti-camera-plus" style="font-size:24px;color:var(--cs)"></i>
-            <span style="color:var(--cs)">Tirar foto</span>
+            <span style="color:var(--cs)"><span class="so-camera">Tirar foto</span><span class="sem-camera">Escolher foto</span></span>
           </label>
-          <input type="file" id="res-foto" accept="image/*" onchange="selecionarFotoRes(this)">
+          <input type="file" id="res-foto" accept="image/*" data-camera onchange="selecionarFotoRes(this)">
           <div class="foto-preview" id="res-prev"></div>
           <div class="foto-ok" id="res-ok"><i class="ti ti-check" style="color:white;font-size:22px"></i></div>
         </div>
       </div>
     </div>
+    <button type="button" class="act-btn largo btn-galeria" onclick="document.getElementById('res-galeria').click()"><i class="ti ti-photo" aria-hidden="true"></i> Escolher da galeria</button>
+    <input type="file" id="res-galeria" accept="image/*" hidden onchange="selecionarFotoRes(this)">
     <div class="info-box"><i class="ti ti-alert-circle"></i> Foto <strong style="color:var(--tx0)">obrigatória</strong> para encerrar a ocorrência.</div>
   </div>
   <div class="card">
@@ -796,7 +811,10 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       </div>
       <div id="p-end" style="font-size:15px;font-weight:500;margin-bottom:4px"></div>
       <div id="p-coords" style="font-size:11px;color:var(--tx1);margin-bottom:10px"></div>
-      <button onclick="centralizarPin()" class="btn-repo"><i class="ti ti-crosshair"></i> Centralizar no mapa</button>
+      <div class="acoes-local">
+        <a class="btn-gps" id="p-rota" target="_blank" rel="noopener"><i class="ti ti-navigation" aria-hidden="true"></i> Navegar até o local</a>
+        <button onclick="centralizarPin()" class="btn-repo"><i class="ti ti-crosshair"></i> Centralizar no mapa</button>
+      </div>
     </div>
     <div class="panel-sec">
       <div class="sec" style="margin-bottom:10px">Detalhes</div>
@@ -1327,6 +1345,25 @@ function selecionarFoto(num, input) {
   document.getElementById('ok-' + num).classList.add('show');
   if (num < 3) document.getElementById('slot-' + (num+1)).hidden = false;
   if (num === 1) erroCampo('foto', '');
+  /* Tocar num quadro já preenchido troca a foto pelo mesmo caminho: câmera ou galeria */
+  usarCamera(document.getElementById('foto-' + num), input.id !== 'foto-galeria' && input.hasAttribute('capture'));
+  document.getElementById('btn-galeria').hidden = fotosArq.every(Boolean);
+}
+
+/* Android, iPhone e tablets: "capture" abre a câmera direto. Sem ele, os Android
+   novos mostram só a galeria. No computador nada muda. */
+const _temCamera = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+document.body.classList.toggle('tem-camera', _temCamera);
+function usarCamera(input, sim) {
+  if (sim && _temCamera) input.setAttribute('capture', 'environment'); else input.removeAttribute('capture');
+}
+document.querySelectorAll('[data-camera]').forEach(i => usarCamera(i, true));
+
+/* Foto da galeria: vai para o primeiro quadro livre */
+function fotoDaGaleria(input) {
+  const livre = fotosArq.findIndex(f => !f);
+  if (livre >= 0) selecionarFoto(livre + 1, input);
+  input.value = '';   /* permite escolher o mesmo arquivo de novo */
 }
 
 let fotoResArq = null;
@@ -1529,7 +1566,9 @@ function resetarFormulario() {
     document.getElementById('ok-' + i).classList.remove('show');
     if (i > 1) document.getElementById('slot-' + i).hidden = true;
     document.getElementById('foto-' + i).value = '';
+    usarCamera(document.getElementById('foto-' + i), true);
   }
+  document.getElementById('btn-galeria').hidden = false;
   document.getElementById('inp-lat').value = '';
   document.getElementById('inp-lng').value = '';
   document.getElementById('inp-end').value = '';
@@ -1842,6 +1881,11 @@ function criarPin(tipo, status) {
     iconSize:[34,42], iconAnchor:[17,42], popupAnchor:[0,-44]
   });
 }
+/* Link oficial do Google Maps: no celular abre o aplicativo já navegando;
+   no computador (ou sem o aplicativo) abre o site com a rota */
+function urlRota(oc) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${Number(oc.lat)}%2C${Number(oc.lng)}&travelmode=driving&dir_action=navigate`;
+}
 function popupHTML(oc) {
   const fotoEl = oc.fotos && oc.fotos[0]
     ? `<div class="popup-foto foto-clicavel" data-acao="fotos" style="display:block;background-image:${esc(cssUrl(oc.fotos[0]))}" title="Clique para ampliar"></div>` : '';
@@ -1855,6 +1899,7 @@ function popupHTML(oc) {
     <div class="popup-meta"><span>#${esc(oc.protocolo||oc._docId.slice(-6))}</span>·<span>${esc(oc.data||'—')}</span>${GRAV[oc.gravidade] ? `·<span>Risco ${GRAV[oc.gravidade].toLowerCase()}</span>` : ''}</div>
     <div class="popup-body">${esc(String(oc.desc||'').slice(0,100))}${oc.desc&&oc.desc.length>100?'…':''}</div>
     <div class="popup-footer">
+      <a class="popup-btn primary rota" href="${urlRota(oc)}" target="_blank" rel="noopener"><i class="ti ti-navigation" aria-hidden="true"></i>Navegar</a>
       <button class="popup-btn" data-acao="detalhes">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Detalhes
       </button>
@@ -1953,6 +1998,7 @@ function abrirPainel(docId, editar) {
   document.getElementById('p-proto').textContent = '#' + (oc.protocolo || docId.slice(-6));
   document.getElementById('p-end').textContent   = oc.endereco || '—';
   document.getElementById('p-coords').textContent = `${(oc.lat||0).toFixed(8)}, ${(oc.lng||0).toFixed(8)}`;
+  document.getElementById('p-rota').href         = urlRota(oc);
   document.getElementById('p-grav').textContent  = GRAV[oc.gravidade] || oc.gravidade || '—';
   document.getElementById('p-dim').textContent   = LDIM[oc.dimensao] || '—';
   document.getElementById('p-data').textContent  = oc.data || '—';
@@ -2075,6 +2121,7 @@ function resetarResolucao() {
   _resDocId = null;
   fotoResArq = null;
   document.getElementById('res-foto').value = '';
+  document.getElementById('res-galeria').value = '';
   const prev = document.getElementById('res-prev');
   prev.style.backgroundImage = '';
   prev.classList.remove('show');
