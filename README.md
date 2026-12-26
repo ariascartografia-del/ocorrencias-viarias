@@ -36,6 +36,9 @@ A pergunta feita é se a foto mostra uma via, não se há buraco. Cada foto gast
 ## Leitura do banco
 O público recebe a lista de `/api/ocorrencias`, renovada no máximo uma vez por minuto e só com o que mudou. O que a equipe altera aparece para o público em até um minuto. A equipe logada lê direto do Firestore, em tempo real.
 
+## Quantidades na legenda
+Os números da legenda contam os pinos que estão no mapa e acompanham os filtros. Uma ocorrência resolvida entra só em **Resolvida**, não no tipo dela. Para a equipe, as denúncias em análise também contam.
+
 ## Fundo do mapa
 Ruas do OpenStreetMap (padrão), satélite da Esri ou Google híbrido, pelos botões no canto do mapa. O Google usa um endereço não oficial, sem autorização e sem garantia: pode parar a qualquer momento. Se parar, o site volta sozinho para o satélite; para retirar a opção, apague `google` de `NOMES_FUNDO` e `FUNDOS` em `index.html`. O crédito precisa continuar visível. O OpenStreetMap é mantido por doações e não garante serviço para uso pesado: se o site crescer muito, contrate um provedor de mapas.
 
