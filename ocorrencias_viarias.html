@@ -312,7 +312,9 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 .btn-local{position:absolute;left:12px;bottom:28px;z-index:10;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border:.5px solid var(--bd1);border-radius:50%;background:var(--bg0);color:var(--ci);font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 .conta{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acao);color:#fff;font:600 11px/18px var(--font);text-align:center}
 .conta[hidden]{display:none}
-.btn-fundo{min-height:40px;padding:0 14px;border:none;border-radius:var(--r2);background:var(--bg0);color:var(--tx0);font:600 13px/1 var(--font);cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.35)}
+.fundos{display:flex;gap:2px;padding:3px;border-radius:var(--r2);background:var(--bg0);box-shadow:0 1px 6px rgba(0,0,0,.35)}
+.fundos button{min-height:38px;padding:0 10px;border:none;border-radius:calc(var(--r2) - 2px);background:none;color:var(--tx1);font:600 13px/1 var(--font);cursor:pointer}
+.fundos button[aria-pressed=true]{background:var(--bgi);color:var(--ci)}
 .popup-aqui .leaflet-popup-content{margin:0;padding:10px}
 
 /* ══ DENÚNCIA EM 3 PASSOS ══ */
@@ -1727,9 +1729,10 @@ document.getElementById('painel-lista').addEventListener('click', e => {
 });
 
 /* ════════════════════════════════════════════════════════
-   FUNDO DO MAPA — ruas (OpenStreetMap) ou satélite (Esri)
+   FUNDO DO MAPA — ruas (OpenStreetMap), satélite (Esri) ou Google híbrido
    A escolha vale para os dois mapas e fica guardada no aparelho.
 ════════════════════════════════════════════════════════ */
+const NOMES_FUNDO = { ruas: 'Ruas', satelite: 'Satélite', google: 'Google' };
 const FUNDOS = {
   ruas: () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 20, maxNativeZoom: 19,
@@ -1737,33 +1740,55 @@ const FUNDOS = {
   satelite: () => L.layerGroup(['World_Imagery', 'Reference/World_Transportation'].map((m, i) =>
     L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${m}/MapServer/tile/{z}/{y}/{x}`, {
       maxZoom: 20, maxNativeZoom: 18, attribution: i ? '' : '© Esri, Maxar, Earthstar Geographics' }))),
+  /* Endereço não oficial do Google, a pedido do responsável pelo site: pode parar sem aviso.
+     Se parar, googleCaiu() volta para o satélite; as outras duas opções não dependem dele. */
+  google: () => {
+    let falhas = 0;
+    return L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=pt-BR&x={x}&y={y}&z={z}', {
+      subdomains: '0123', maxZoom: 20, maxNativeZoom: 20, attribution: '© Google' })
+      .on('tileload', () => { falhas = 0; })
+      .on('tileerror', () => { if (++falhas === 4 && navigator.onLine) googleCaiu(); });
+  },
 };
 const _mapas = [];
 let _fundo = 'ruas';
-try { if (localStorage.getItem('fundo') === 'satelite') _fundo = 'satelite'; } catch (_) {}
+try { const f = localStorage.getItem('fundo'); if (NOMES_FUNDO[f]) _fundo = f; } catch (_) {}
 
 function addFundo(map) {
   const c = L.control({ position: 'topright' });
   c.onAdd = () => {
-    const b = L.DomUtil.create('button', 'btn-fundo');
-    b.type = 'button';
-    L.DomEvent.disableClickPropagation(b);
-    b.onclick = () => trocarFundo(_fundo === 'ruas' ? 'satelite' : 'ruas');
-    return b;
+    const d = L.DomUtil.create('div', 'fundos');
+    d.setAttribute('role', 'group');
+    d.setAttribute('aria-label', 'Fundo do mapa');
+    L.DomEvent.disableClickPropagation(d);
+    for (const nome in NOMES_FUNDO) {
+      const b = L.DomUtil.create('button', '', d);
+      b.type = 'button';
+      b.dataset.fundo = nome;
+      b.textContent = NOMES_FUNDO[nome];
+      b.onclick = () => trocarFundo(nome);
+    }
+    return d;
   };
   c.addTo(map);
   map.setMaxZoom(20);
-  _mapas.push({ map, botao: c.getContainer(), camada: null });
+  _mapas.push({ map, botoes: c.getContainer(), camada: null });
   trocarFundo(_fundo);
 }
-function trocarFundo(nome) {
+function trocarFundo(nome, guardar = true) {
   _fundo = nome;
-  try { localStorage.setItem('fundo', nome); } catch (_) {}
+  if (guardar) try { localStorage.setItem('fundo', nome); } catch (_) {}
   _mapas.forEach(m => {
     if (m.camada) m.camada.remove();
     m.camada = FUNDOS[nome]().addTo(m.map);
-    m.botao.textContent = nome === 'ruas' ? 'Satélite' : 'Ruas';
+    m.botoes.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fundo === nome)));
   });
+}
+/* Não guarda a troca: na próxima abertura o Google é tentado de novo */
+function googleCaiu() {
+  if (_fundo !== 'google') return;
+  trocarFundo('satelite', false);
+  toast('Mapa do Google indisponível. Mostrando o satélite.');
 }
 
 /* ════════════════════════════════════════════════════════
