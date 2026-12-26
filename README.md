@@ -64,6 +64,8 @@ O endereço antigo do GitHub Pages só redireciona para o novo; ele publica a br
 
 **Câmera e rota:** no celular e no tablet, **Tirar foto** abre a câmera direto (`capture` no campo de arquivo) e a galeria fica em **Escolher da galeria**; no computador há só **Escolher foto**. **Navegar** usa o link oficial do Google Maps (`urlRota` em `index.html`): abre o aplicativo no celular e o site no computador.
 
+**Local junto com a foto:** ao tirar a foto pela câmera, o site marca o local sozinho com a posição do momento em que a pessoa tocou em **Tirar foto** (`localDaFoto` em `index.html`). Se não houver uma posição recente e boa, ou se a câmera ficar aberta por mais de 30 s, usa a posição ao voltar da câmera. Não muda um local já marcado e não vale para fotos da galeria nem no computador.
+
 **Ícones:** o site usa uma fonte reduzida (`icons/ti.woff2`) só com os ícones que aparecem nele. Ao usar um ícone novo, rode `python ferramentas/gerar-icones.py` (instruções no próprio arquivo) e faça o commit.
 
 ### 4. Publicar as regras do Firestore
