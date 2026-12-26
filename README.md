@@ -36,6 +36,9 @@ A pergunta feita é se a foto mostra uma via, não se há buraco. Cada foto gast
 ## Leitura do banco
 O público recebe a lista de `/api/ocorrencias`, renovada no máximo uma vez por minuto e só com o que mudou. O que a equipe altera aparece para o público em até um minuto. A equipe logada lê direto do Firestore, em tempo real.
 
+## Zoom na foto
+Na foto ampliada: roda do mouse, pinça no celular, dois toques ou as teclas `+` e `-`, até 8 vezes. Arrastar move a foto. Tocar no fundo, no × ou em Esc fecha.
+
 ## Quantidades na legenda
 Os números da legenda contam os pinos que estão no mapa e acompanham os filtros. Uma ocorrência resolvida entra só em **Resolvida**, não no tipo dela. Para a equipe, as denúncias em análise também contam.
 
