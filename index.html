@@ -255,13 +255,16 @@ a.btn-gps{text-decoration:none}
 .panel-sec:last-child{border-bottom:none;margin-bottom:0}
 /* config banner */
 /* ── LIGHTBOX ── */
-.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center;cursor:zoom-out}
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center;cursor:zoom-out;overflow:hidden;touch-action:none}
 .lightbox.show{display:flex}
-.lightbox-img{max-width:92vw;max-height:88vh;border-radius:var(--r2);object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6);cursor:default}
+.lightbox-img{max-width:92vw;max-height:88vh;border-radius:var(--r2);object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6);cursor:zoom-in;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.lightbox.ampliada,.lightbox.ampliada .lightbox-img{cursor:grab}
+/* Com a foto por trás, os botões e o contador precisam de fundo escuro para aparecer */
+.lightbox.ampliada>button,.lightbox.ampliada .lightbox-counter{background:rgba(0,0,0,.6);color:#fff}
 .lightbox-close{position:fixed;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:1}
 .lightbox-close:hover{background:rgba(255,255,255,.28)}
-.lightbox-counter{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:13px;font-family:var(--font)}
-.lightbox-nav{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.lightbox-counter{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:13px;font-family:var(--font);padding:2px 9px;border-radius:11px;z-index:1}
+.lightbox-nav{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:1}
 .lightbox-nav:hover{background:rgba(255,255,255,.28)}
 .lightbox-prev{left:14px}.lightbox-next{right:14px}
 /* Deixa clicável qualquer foto exibida no sistema */
@@ -925,7 +928,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 <div class="lightbox" id="lightbox" onclick="fecharLightbox(event)">
   <button class="lightbox-close" onclick="fecharLightboxBtn()" aria-label="Fechar">×</button>
   <button class="lightbox-nav lightbox-prev" id="lb-prev" onclick="navLightbox(-1,event)" aria-label="Anterior">&#8249;</button>
-  <img class="lightbox-img" id="lightbox-img" src="" alt="Foto da ocorrência">
+  <img class="lightbox-img" id="lightbox-img" src="" alt="Foto da ocorrência" draggable="false">
   <button class="lightbox-nav lightbox-next" id="lb-next" onclick="navLightbox(1,event)" aria-label="Próxima">&#8250;</button>
   <div class="lightbox-counter" id="lb-counter"></div>
 </div>
@@ -2412,6 +2415,7 @@ function abrirLightbox(urls, idx) {
 function renderLightbox() {
   const img = document.getElementById('lightbox-img');
   img.src   = _lbFotos[_lbIdx];
+  zoomFoto(1);
   const multi = _lbFotos.length > 1;
   document.getElementById('lb-prev').style.display = multi ? 'flex' : 'none';
   document.getElementById('lb-next').style.display = multi ? 'flex' : 'none';
@@ -2427,19 +2431,95 @@ function navLightbox(dir, e) {
 
 function fecharLightbox(e) {
   /* Fecha ao clicar no fundo, mas não na imagem nem nos botões */
-  if (e.target.id === 'lightbox') _fecharLb();
+  if (e.target.id === 'lightbox' && !_lbArrastou) _fecharLb();
 }
 function fecharLightboxBtn() { _fecharLb(); }
 function _fecharLb() {
   document.getElementById('lightbox').classList.remove('show');
   document.getElementById('lightbox-img').src = '';
   document.removeEventListener('keydown', lightboxTeclado);
+  _lbDedos.clear();
+  zoomFoto(1);
 }
 function lightboxTeclado(e) {
   if (e.key === 'Escape')      _fecharLb();
   if (e.key === 'ArrowRight')  navLightbox(1);
   if (e.key === 'ArrowLeft')   navLightbox(-1);
+  if (e.key === '+' || e.key === '=') zoomFoto(_lbZoom * 1.4);
+  if (e.key === '-')           zoomFoto(_lbZoom / 1.4);
 }
+
+/* Zoom da foto: roda do mouse, pinça no celular ou dois toques; arrastar move.
+   O ponto (px, py), medido a partir do centro da tela, fica parado enquanto a foto cresce. */
+const LB_ZOOM_MAX = 8;
+let _lbZoom = 1, _lbX = 0, _lbY = 0;
+let _lbArrastou = false;          // o toque moveu a foto: ao soltar, não fecha
+const _lbDedos = new Map();       // ponteiros encostados na tela
+let _lbToque = null;              // último toque sem arrastar, para reconhecer dois seguidos
+
+function zoomFoto(zoom, px = 0, py = 0) {
+  const z = Math.min(LB_ZOOM_MAX, Math.max(1, zoom));
+  _lbX = px - (px - _lbX) * z / _lbZoom;
+  _lbY = py - (py - _lbY) * z / _lbZoom;
+  _lbZoom = z;
+  moverFoto(0, 0);
+}
+function moverFoto(dx, dy) {
+  const caixa = document.getElementById('lightbox'), img = document.getElementById('lightbox-img');
+  /* A borda da foto não passa da borda da tela */
+  const maxX = Math.max(0, (img.offsetWidth  * _lbZoom - caixa.clientWidth)  / 2);
+  const maxY = Math.max(0, (img.offsetHeight * _lbZoom - caixa.clientHeight) / 2);
+  _lbX = Math.min(maxX, Math.max(-maxX, _lbX + dx));
+  _lbY = Math.min(maxY, Math.max(-maxY, _lbY + dy));
+  img.style.transform = _lbZoom === 1 ? '' : `translate(${_lbX}px,${_lbY}px) scale(${_lbZoom})`;
+  caixa.classList.toggle('ampliada', _lbZoom > 1);
+}
+(() => {
+  const caixa = document.getElementById('lightbox');
+  const doCentro = p => [p.x - caixa.clientWidth / 2, p.y - caixa.clientHeight / 2];
+  /* Ponto médio dos dedos e distância entre eles */
+  const medir = () => {
+    const [a, b = a] = [..._lbDedos.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dist: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+
+  caixa.addEventListener('wheel', e => {
+    e.preventDefault();
+    const passo = e.deltaY * (e.deltaMode === 1 ? 33 : 1) * (e.ctrlKey ? .01 : .002);  // ctrlKey: pinça no touchpad
+    zoomFoto(_lbZoom * Math.exp(-passo), ...doCentro({ x: e.clientX, y: e.clientY }));
+  }, { passive: false });
+
+  caixa.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.button || _lbDedos.size === 2) return;
+    if (!_lbDedos.size) _lbArrastou = false;
+    _lbDedos.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    if (_lbDedos.size === 2) _lbArrastou = true;
+  });
+  caixa.addEventListener('pointermove', e => {
+    const p = _lbDedos.get(e.pointerId);
+    if (!p) return;
+    if (e.pointerType === 'mouse' && !e.buttons) { _lbDedos.delete(e.pointerId); return; }  // soltou fora da janela
+    const antes = medir();
+    p.x = e.clientX; p.y = e.clientY;
+    if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) _lbArrastou = true;
+    if (!_lbArrastou) return;
+    const agora = medir();
+    if (antes.dist && agora.dist) zoomFoto(_lbZoom * agora.dist / antes.dist, ...doCentro(antes));
+    moverFoto(agora.x - antes.x, agora.y - antes.y);
+  });
+  const soltar = e => {
+    if (!_lbDedos.delete(e.pointerId) || _lbArrastou || e.type === 'pointercancel') { _lbToque = null; return; }
+    const t = _lbToque;
+    _lbToque = { x: e.clientX, y: e.clientY, hora: e.timeStamp };
+    if (e.target.id === 'lightbox-img' && t && e.timeStamp - t.hora < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 30) {
+      _lbToque = null;
+      zoomFoto(_lbZoom > 1 ? 1 : 2.5, ...doCentro({ x: e.clientX, y: e.clientY }));
+    }
+  };
+  caixa.addEventListener('pointerup', soltar);
+  caixa.addEventListener('pointercancel', soltar);
+  window.addEventListener('resize', () => moverFoto(0, 0));
+})();
 
 /* Torna clicável um elemento com background-image */
 function tornarClicavel(el, urls, idx) {
