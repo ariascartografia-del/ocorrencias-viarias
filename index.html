@@ -496,6 +496,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
     <div class="card">
       <div class="sec">Local</div>
       <div id="loc-idle">
+        <p class="ajuda so-camera">Ao tirar a foto, o local é marcado sozinho.</p>
         <button type="button" class="btn-gps largo" onclick="usarGPS()"><i class="ti ti-current-location" aria-hidden="true"></i> Usar minha localização</button>
         <button type="button" class="act-btn largo" onclick="abrirMapaManual()"><i class="ti ti-map-pin" aria-hidden="true"></i> Marcar no mapa</button>
       </div>
@@ -1232,6 +1233,7 @@ function go(name, passo) {
     document.getElementById('res-hora').value =
       String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
   }
+  vigiarGPS();
   registrarTela({ tela: name, passo: name === 'form' ? passoAtual : null });
 }
 
@@ -1346,7 +1348,9 @@ function selecionarFoto(num, input) {
   if (num < 3) document.getElementById('slot-' + (num+1)).hidden = false;
   if (num === 1) erroCampo('foto', '');
   /* Tocar num quadro já preenchido troca a foto pelo mesmo caminho: câmera ou galeria */
-  usarCamera(document.getElementById('foto-' + num), input.id !== 'foto-galeria' && input.hasAttribute('capture'));
+  const daCamera = input.id !== 'foto-galeria' && input.hasAttribute('capture');
+  usarCamera(document.getElementById('foto-' + num), daCamera);
+  if (daCamera) localDaFoto();
   document.getElementById('btn-galeria').hidden = fotosArq.every(Boolean);
 }
 
@@ -1358,6 +1362,46 @@ function usarCamera(input, sim) {
   if (sim && _temCamera) input.setAttribute('capture', 'environment'); else input.removeAttribute('capture');
 }
 document.querySelectorAll('[data-camera]').forEach(i => usarCamera(i, true));
+
+/* ── Local marcado junto com a foto da câmera ──
+   Com a câmera aberta o site fica em segundo plano e não recebe o GPS. Por isso o passo 1
+   acompanha a posição e guarda a do momento do toque em "Tirar foto". Só vale se a pessoa
+   já permitiu a localização; senão o pedido aparece depois da foto. Nunca muda um local
+   já marcado, e foto da galeria não marca (pode ter sido tirada em outro lugar). */
+let _vigia = null, _posAgora = null, _toque = null;
+function querGPS() {
+  return _temCamera && !!navigator.geolocation && passoAtual === 1 && !temLocal()
+      && document.body.classList.contains('modo-form');
+}
+async function vigiarGPS() {
+  if (!querGPS()) {
+    if (_vigia !== null) navigator.geolocation.clearWatch(_vigia);
+    _vigia = _posAgora = null;
+    return;
+  }
+  let permissao = '';
+  try { permissao = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch(_) {}
+  if (permissao !== 'granted' || _vigia !== null || !querGPS()) return;
+  _vigia = navigator.geolocation.watchPosition(
+    p => { _posAgora = { lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy, em: Date.now() }; },
+    () => {}, { enableHighAccuracy: true, maximumAge: 0 });
+}
+[1, 2, 3].forEach(n => document.getElementById('foto-' + n).addEventListener('click', () => {
+  const boa = _posAgora && Date.now() - _posAgora.em <= 3000 && _posAgora.precisao <= 50;
+  _toque = { em: Date.now(), pos: boa ? _posAgora : null };
+}));
+function localDaFoto() {
+  const toque = _toque;
+  _toque = null;
+  const livre = ['loc-idle', 'loc-erro'].some(id => document.getElementById(id).style.display !== 'none');
+  if (temLocal() || !livre) return;
+  /* Câmera aberta por mais de 30 s: a pessoa pode ter andado até o buraco; vale onde está agora */
+  if (toque && toque.pos && Date.now() - toque.em <= 30000) {
+    iniciarMapaForm(toque.pos.lat, toque.pos.lng);
+    marcarLocal(toque.pos.lat, toque.pos.lng, toque.pos.precisao);
+    toast('Local marcado. Confira o pino no mapa.');
+  } else usarGPS(true);
+}
 
 /* Foto da galeria: vai para o primeiro quadro livre */
 function fotoDaGaleria(input) {
@@ -1768,6 +1812,7 @@ function marcarLocal(lat, lng, precisao) {
     ? `Localização aproximada (erro de até ${Math.round(precisao)} m). Arraste o pino até o ponto exato.`
     : 'Se o pino não estiver no ponto exato, arraste-o ou toque no lugar certo.';
   erroCampo('local', '');
+  vigiarGPS();   // local marcado: para de acompanhar a posição
   const end = document.getElementById('inp-end');
   end.value = '';
   end.placeholder = 'Buscando o endereço…';
@@ -1829,15 +1874,24 @@ function aplicarCoordsPaste() {
   iniciarMapaForm(coords.lat, coords.lng);
 }
 
-function usarGPS() {
+/* comFoto: chamado sozinho depois da foto; se falhar, os botões de local continuam ali */
+function usarGPS(comFoto) {
   if (!navigator.geolocation) { mostrarEstadoF('loc-erro'); return; }
   mostrarEstadoF('loc-loading');
+  /* A pessoa pode ter colado coordenadas enquanto o GPS buscava: vale a escolha dela */
+  const esperando = () => document.getElementById('loc-loading').style.display !== 'none';
   navigator.geolocation.getCurrentPosition(
     p => {
+      if (!esperando()) return;
       iniciarMapaForm(p.coords.latitude, p.coords.longitude);
       marcarLocal(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+      if (comFoto) toast('Local marcado. Confira o pino no mapa.');
     },
-    () => mostrarEstadoF('loc-erro'),
+    () => {
+      if (!esperando()) return;
+      mostrarEstadoF(comFoto ? 'loc-idle' : 'loc-erro');
+      if (comFoto) toast('Não foi possível usar o GPS. Marque o local no mapa.');
+    },
     {enableHighAccuracy:true, timeout:12000, maximumAge:0}
   );
 }
