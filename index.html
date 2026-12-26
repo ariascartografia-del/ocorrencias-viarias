@@ -309,6 +309,9 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 #s-mapa.active{height:100%}
 .leg-item{font-size:12px}
 .leg-item>i{width:9px;height:9px;border-radius:50%}
+.leg-item>b{color:var(--tx0);font-weight:600}
+.leg-item>b:not(:empty)::before{content:"("}
+.leg-item>b:not(:empty)::after{content:")"}
 .btn-local{position:absolute;left:12px;bottom:28px;z-index:10;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border:.5px solid var(--bd1);border-radius:50%;background:var(--bg0);color:var(--ci);font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 .conta{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acao);color:#fff;font:600 11px/18px var(--font);text-align:center}
 .conta[hidden]{display:none}
@@ -423,7 +426,8 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
   .field label{font-size:13px}
   .raddr{font-size:14px}
 }
-@media(max-width:380px){.leg-item{font-size:11px}.mapa-legenda{gap:9px}}
+/* Com as quantidades, a legenda não cabe em uma linha do celular: duas linhas de duas */
+@media(max-width:460px){.mapa-legenda{display:grid;grid-template-columns:auto auto;gap:2px 24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -664,7 +668,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       <select class="filtro" data-filtro="tipo" aria-label="Filtrar por tipo" onchange="mudarFiltro('tipo',this.value)"><option value="">Tipo: todos</option><option value="buraco">Buracos</option><option value="afunda">Afundamentos</option><option value="protu">Protuberâncias</option></select>
       <select class="filtro" data-filtro="status" aria-label="Filtrar por situação" onchange="mudarFiltro('status',this.value)"><option value="">Situação: todas</option><option class="so-equipe" value="analise">Em análise</option><option value="pendente">Pendentes</option><option value="execucao">Em execução</option><option value="resolvido">Resolvidas</option><option value="qualidade">A refazer</option></select>
     </div>
-    <div class="mapa-legenda"><span class="leg-item"><i style="background:#D94646"></i>Buraco</span><span class="leg-item"><i style="background:#D88A10"></i>Afundamento</span><span class="leg-item"><i style="background:#2E7EC4"></i>Protuberância</span><span class="leg-item"><i style="background:#1D9E75"></i>Resolvida</span></div>
+    <div class="mapa-legenda"><span class="leg-item"><i style="background:#D94646"></i>Buraco<b data-conta="buraco"></b></span><span class="leg-item"><i style="background:#D88A10"></i>Afundamento<b data-conta="afunda"></b></span><span class="leg-item"><i style="background:#2E7EC4"></i>Protuberância<b data-conta="protu"></b></span><span class="leg-item"><i style="background:#1D9E75"></i>Resolvida<b data-conta="resolvido"></b></span></div>
     <button class="btn-local" aria-label="Ir para minha localização" title="Minha localização" onclick="centralizarUsuario()"><i class="ti ti-current-location" aria-hidden="true"></i></button>
     <button class="btn-cta cta-flutuante" onclick="denunciar()"><i class="ti ti-camera" aria-hidden="true"></i> Denunciar um problema</button>
 
@@ -1990,13 +1994,17 @@ function popupHTML(oc) {
 }
 function renderPins() {
   layerG.clearLayers();
+  /* A legenda conta os pinos na tela, pela cor: o resolvido entra só em "Resolvida" */
+  const conta = { buraco: 0, afunda: 0, protu: 0, resolvido: 0 };
   OCS.forEach(oc => {
     if ((filtro.tipo && oc.tipo !== filtro.tipo) || (filtro.status && oc.status !== filtro.status)) return;
     const m = L.marker([oc.lat, oc.lng], {icon: criarPin(oc.tipo, oc.status)});
     m._docId = oc._docId;
     m.bindPopup(popupHTML(oc), {maxWidth:290, minWidth:240});
     m.addTo(layerG);
+    conta[oc.status === 'resolvido' ? 'resolvido' : oc.tipo]++;
   });
+  if (_carregou) document.querySelectorAll('[data-conta]').forEach(b => b.textContent = conta[b.dataset.conta]);
 }
 function iniciarMapaGeral() {
   if (!mGok) {
