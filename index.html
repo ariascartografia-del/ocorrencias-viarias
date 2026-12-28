@@ -270,7 +270,10 @@ a.btn-gps{text-decoration:none}
 .lightbox-counter:empty{display:none}
 .lightbox-counter{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:13px;font-family:var(--font);padding:2px 9px;border-radius:11px;z-index:1}
 .lightbox-nav{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:1}
-.lightbox-nav:hover{background:rgba(255,255,255,.28)}
+/* Verde: há foto para aquele lado. Apagada: acabou */
+.lightbox>.lightbox-nav:enabled{background:#168A63}
+.lightbox>.lightbox-nav:enabled:hover{background:#1DA678}
+.lightbox-nav:disabled{opacity:.35;cursor:default}
 .lightbox-prev{left:14px}.lightbox-next{right:14px}
 /* Deixa clicável qualquer foto exibida no sistema */
 .foto-clicavel{cursor:zoom-in!important;transition:opacity .15s}
@@ -2468,15 +2471,18 @@ function renderLightbox() {
   img.src   = _lbFotos[_lbIdx];
   zoomFoto(1);
   const multi = _lbFotos.length > 1;
-  document.getElementById('lb-prev').style.display = multi ? 'flex' : 'none';
-  document.getElementById('lb-next').style.display = multi ? 'flex' : 'none';
+  const prev = document.getElementById('lb-prev'), next = document.getElementById('lb-next');
+  prev.style.display = next.style.display = multi ? 'flex' : 'none';
+  prev.disabled = _lbIdx === 0;
+  next.disabled = _lbIdx === _lbFotos.length - 1;
   document.getElementById('lb-counter').textContent =
     multi ? `${_lbIdx + 1} / ${_lbFotos.length}` : '';
 }
 
 function navLightbox(dir, e) {
   e && e.stopPropagation();
-  _lbIdx = (_lbIdx + dir + _lbFotos.length) % _lbFotos.length;
+  if (!_lbFotos[_lbIdx + dir]) return;   // não há foto para esse lado
+  _lbIdx += dir;
   renderLightbox();
 }
 
