@@ -197,6 +197,10 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 .ik{color:var(--tx1);padding-right:16px;white-space:nowrap}
 .iv{font-weight:500;text-align:right}
 .info-box{background:var(--bg1);border-radius:var(--r2);padding:8px 12px;font-size:12px;color:var(--tx1);line-height:1.5}
+.visitas-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.visitas-nums div{background:var(--bg1);border-radius:var(--r2);padding:10px 6px;text-align:center;font-size:12px;color:var(--tx1);line-height:1.45}
+.visitas-nums b{display:block;font-size:22px;font-weight:600;color:var(--tx0);line-height:1.3}
+.visitas-nums span{display:block}
 .info-box.suspeita{background:var(--bgd);color:var(--cd)}
 #mapa-leaflet{height:520px;border-radius:var(--r2);border:.5px solid var(--bd0);margin-bottom:10px}
 .map-estado{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;background:var(--bg1);border-radius:var(--r2);border:.5px solid var(--bd0);margin-bottom:10px;text-align:center}
@@ -263,6 +267,7 @@ a.btn-gps{text-decoration:none}
 .lightbox.ampliada>button,.lightbox.ampliada .lightbox-counter{background:rgba(0,0,0,.6);color:#fff}
 .lightbox-close{position:fixed;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:1}
 .lightbox-close:hover{background:rgba(255,255,255,.28)}
+.lightbox-counter:empty{display:none}
 .lightbox-counter{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:13px;font-family:var(--font);padding:2px 9px;border-radius:11px;z-index:1}
 .lightbox-nav{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:1}
 .lightbox-nav:hover{background:rgba(255,255,255,.28)}
@@ -694,6 +699,11 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
     </div>
   </div>
   <h1 class="titulo-tela">Ocorrências</h1>
+  <div class="card so-equipe" id="visitas">
+    <h2 class="sec">Visitantes do site</h2>
+    <div class="visitas-nums" id="visitas-nums"></div>
+    <p class="ajuda" id="visitas-nota" role="status">Carregando…</p>
+  </div>
   <label class="busca">
     <i class="ti ti-search" aria-hidden="true"></i>
     <input id="inp-busca" type="search" placeholder="Protocolo, rua ou bairro" aria-label="Buscar por protocolo, rua ou bairro" autocomplete="off" oninput="_listaMax=LISTA_PAG;renderLista()">
@@ -798,6 +808,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
   <div class="card">
     <div class="sec">Privacidade</div>
     <p class="texto">Foto, local, descrição e data ficam públicos no mapa depois que a equipe responsável confere a denúncia. Nome, telefone e e-mail são opcionais e só aparecem para a equipe responsável. Você pode denunciar sem se identificar. Na conferência, um programa de inteligência artificial analisa só a foto e avisa a equipe quando ela não parece mostrar uma rua; a decisão é sempre da equipe.</p>
+    <p class="texto" style="margin-top:8px">O site conta quantos aparelhos o visitam, sem identificar ninguém: seu navegador guarda só a data da última visita.</p>
   </div>
   <button class="act-btn largo" id="btn-login-sobre" onclick="cliqueLogin()"><i class="ti ti-lock" aria-hidden="true"></i> <span>Acesso da equipe</span></button>
 </section>
@@ -1099,6 +1110,42 @@ function falhaLeitura(e) {
 }
 
 /* ════════════════════════════════════════════════════════
+   VISITANTES — contagem anônima (ver README)
+   O navegador guarda só a data da última visita e a informa uma vez por dia; não há código
+   de identificação. Aparelho que já entrou como equipe fica marcado e não conta mais.
+════════════════════════════════════════════════════════ */
+async function contarVisita() {
+  if (navigator.webdriver) return;
+  try {
+    const ultima = localStorage.getItem('visita') || '';
+    const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);   // horário de Brasília
+    if (ultima === 'equipe' || ultima === hoje) return;
+    const r = await fetch('/api/visita', { method: 'POST', body: JSON.stringify({ ultima }), headers: { 'Content-Type': 'application/json' } });
+    if (r.ok && localStorage.getItem('visita') !== 'equipe') localStorage.setItem('visita', (await r.json()).dia);
+  } catch (_) {}   // sem armazenamento ou sem rede: a visita só não é contada
+}
+let _visitasEm = 0;
+async function carregarVisitas() {
+  if (!EQUIPE || Date.now() - _visitasEm < 60000) return;
+  _visitasEm = Date.now();
+  const nota = document.getElementById('visitas-nota');
+  try {
+    const r = await fetch('/api/visitas', { headers: await cabecalhoEquipe() });
+    if (!r.ok) throw new Error('visitas ' + r.status);
+    const { desde, periodos } = await r.json();
+    document.getElementById('visitas-nums').innerHTML = periodos.map(({ dias, celular, computador }) =>
+      `<div>${dias === 1 ? 'Hoje' : dias + ' dias'}<b>${celular + computador}</b><span>${celular} celular</span><span>${computador} computador</span></div>`).join('');
+    nota.textContent = desde
+      ? `Cada aparelho conta uma vez em cada período. Contagem desde ${desde.split('-').reverse().join('/')}.`
+      : 'Nenhuma visita contada ainda.';
+  } catch (e) {
+    console.error('Visitas:', e);
+    _visitasEm = 0;
+    nota.textContent = 'Não foi possível carregar os visitantes agora.';
+  }
+}
+
+/* ════════════════════════════════════════════════════════
    EQUIPE — login (Firebase Auth) e dados restritos
    Só quem tem documento em equipe/{uid} é tratado como equipe;
    as regras do Firestore (firestore.rules) fazem a mesma checagem.
@@ -1122,6 +1169,7 @@ async function atualizarSessao(user) {
       auth.signOut();
       return;
     }
+    try { localStorage.setItem('visita', 'equipe'); } catch (_) {}
     const ouvir = (col, alvo) => db.collection(col).onSnapshot(snap => {
       snap.docChanges().forEach(ch => {
         if (ch.type === 'removed') delete alvo[ch.doc.id];
@@ -1134,6 +1182,7 @@ async function atualizarSessao(user) {
     juntarListas();
     _ultimaLista = '';
     carregarPublico();
+    contarVisita();
   }
   document.body.classList.toggle('is-equipe', EQUIPE);
   document.getElementById('btn-login-txt').innerHTML = EQUIPE ? `Sair <span class="so-largo">(${esc(user.email)})</span>` : 'Equipe';
@@ -1143,6 +1192,7 @@ async function atualizarSessao(user) {
     fecharPainel();
     if (document.getElementById('s-resolucao').classList.contains('active')) { resetarResolucao(); go('mapa'); }
   }
+  carregarVisitas();
   atualizarAvisoMigracao();
 }
 
@@ -1233,6 +1283,7 @@ function go(name, passo) {
   document.body.classList.toggle('modo-mapa', name === 'mapa');
   document.body.classList.toggle('modo-form', name === 'form');
   if (name === 'form') mostrarPasso(passo || 1);
+  if (name === 'painel') carregarVisitas();
   if (name === 'mapa') iniciarMapaGeral();
   else window.scrollTo(0, 0);
   /* Preenche data/hora do dispositivo ao abrir a tela de resolução */
