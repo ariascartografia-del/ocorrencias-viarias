@@ -61,7 +61,7 @@
   --ci:#185FA5;--bgi:#E6F1FB;--bdi:rgba(55,138,221,.4);
   --cs:#0F6E56;--bgs:#E1F5EE;--bds:rgba(29,158,117,.4);
   --cw:#7A4508;--bgw:#FEF0D6;--bdw:rgba(239,159,39,.5);
-  --cd:#9B2626;--bgd:#FCEAEA;--bdd:rgba(226,75,74,.4);
+  --cd:#9B2626;--bgd:#FCEAEA;--bdd:rgba(226,75,74,.4);--bg-sus:#F9D9D9;
   --cp:#3C3489;--bgp:#EEEDFE;--bdp:rgba(127,119,221,.4);
   --tb-bg:#FCEAEA;--tb-bd:#D94646;--tb-tx:#6E1A1A;--tb-ic:#C03030;
   --ta-bg:#FEF0D6;--ta-bd:#D88A10;--ta-tx:#6B3A04;--ta-ic:#B06A08;
@@ -76,7 +76,7 @@
   --ci:#7DB8F0;--bgi:rgba(55,138,221,.13);--bdi:rgba(55,138,221,.35);
   --cs:#55C9A0;--bgs:rgba(29,158,117,.13);--bds:rgba(29,158,117,.35);
   --cw:#F5BE5C;--bgw:rgba(239,159,39,.13);--bdw:rgba(239,159,39,.4);
-  --cd:#EE8C8C;--bgd:rgba(226,75,74,.13);--bdd:rgba(226,75,74,.38);
+  --cd:#EE8C8C;--bgd:rgba(226,75,74,.13);--bdd:rgba(226,75,74,.38);--bg-sus:#4C2626;
   --cp:#ACA5EC;--bgp:rgba(127,119,221,.13);--bdp:rgba(127,119,221,.38);
   --tb-bg:rgba(220,60,60,.15);--tb-bd:#D94646;--tb-tx:#F5AEAE;--tb-ic:#EE8C8C;
   --ta-bg:rgba(220,140,16,.15);--ta-bd:#D88A10;--ta-tx:#F5C46A;--ta-ic:#F5BE5C;
@@ -186,6 +186,11 @@ body:not(.is-equipe) .so-equipe{display:none !important}
 .report-list{display:flex;flex-direction:column;gap:6px}
 .report-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:.5px solid var(--bd0);border-radius:var(--r2);background:var(--bg0);cursor:pointer;transition:background .12s}
 .report-item:hover{background:var(--bg1)}
+/* Só para a equipe: o público vê apenas ocorrências publicadas, e tudo ficaria verde */
+.is-equipe .report-item.publicada{border:1.5px solid #1D9E75}
+.is-equipe .report-item.suspeita{border:1.5px solid #D94646;background:var(--bg-sus)}
+.is-equipe .report-item.suspeita:hover{filter:brightness(1.06)}
+.is-equipe .report-item.suspeita .rmeta{color:var(--tx0)}
 .rphoto{width:44px;height:44px;border-radius:8px;background:var(--bg1);display:flex;align-items:center;justify-content:center;flex-shrink:0;background-size:cover;background-position:center;overflow:hidden}
 .rphoto i{font-size:20px}
 .rinfo{flex:1;min-width:0}
@@ -1786,7 +1791,8 @@ function renderLista() {
     const thumb = fotos
       ? `<div class="rphoto foto-clicavel" data-acao="fotos" style="background-image:${esc(cssUrl(fotos[0]))}"></div>`
       : `<div class="rphoto"><i class="ti ti-${oc.tipo==='buraco'?'circle-dashed':oc.tipo==='afunda'?'trending-down':'trending-up'}" style="color:${CORT[oc.tipo]||'#888'}"></i></div>`;
-    return `<div class="report-item" data-id="${esc(oc._docId)}" role="button" tabindex="0">
+    const quadro = oc.status !== 'analise' ? ' publicada' : oc.avaliacaoIA?.suspeita ? ' suspeita' : '';
+    return `<div class="report-item${quadro}" data-id="${esc(oc._docId)}" role="button" tabindex="0">
       ${thumb}
       <div class="rinfo">
         <div class="raddr">${esc(oc.endereco || '—')}</div>
