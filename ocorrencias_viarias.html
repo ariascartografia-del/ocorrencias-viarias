@@ -336,6 +336,10 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 .fundos{display:flex;gap:2px;padding:3px;border-radius:var(--r2);background:var(--bg0);box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .fundos button{min-height:38px;padding:0 10px;border:none;border-radius:calc(var(--r2) - 2px);background:none;color:var(--tx1);font:600 13px/1 var(--font);cursor:pointer}
 .fundos button[aria-pressed=true]{background:var(--bgi);color:var(--ci)}
+/* Corrigir posição: cartão sobre o mapa; os outros botões dão lugar a ele */
+.mover{position:absolute;left:50%;transform:translateX(-50%);bottom:28px;z-index:11;width:min(440px,calc(100% - 24px));padding:14px;border:.5px solid var(--bd1);border-radius:var(--r3);background:var(--bg0);box-shadow:0 6px 28px rgba(0,0,0,.35)}
+.mover p{margin:2px 0 10px;font-size:13px;line-height:1.45;color:var(--tx1)}
+.modo-mover .btn-local,.modo-mover .cta-flutuante{display:none}
 .popup-aqui .leaflet-popup-content{margin:0;padding:10px}
 
 /* ══ DENÚNCIA EM 3 PASSOS ══ */
@@ -690,6 +694,16 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
     <button class="btn-local" aria-label="Ir para minha localização" title="Minha localização" onclick="centralizarUsuario()"><i class="ti ti-current-location" aria-hidden="true"></i></button>
     <button class="btn-cta cta-flutuante" onclick="denunciar()"><i class="ti ti-camera" aria-hidden="true"></i> Denunciar um problema</button>
 
+    <div class="mover so-equipe" id="mover" role="group" aria-labelledby="mover-tit" hidden>
+      <div class="sec" id="mover-tit" style="margin:0"></div>
+      <p id="mover-dica" role="status"></p>
+      <div class="field"><label for="mover-end">Endereço</label><input id="mover-end" type="text" maxlength="300" autocomplete="endereco-ocorrencia" oninput="if(_mover)_mover.digitou=true"></div>
+      <div class="action-row">
+        <button class="act-btn" onclick="terminarMover()">Cancelar</button>
+        <button class="act-btn success" id="btn-mover" onclick="salvarPosicao()"><i class="ti ti-circle-check" aria-hidden="true"></i> Salvar posição</button>
+      </div>
+    </div>
+
     <!-- Linha 3: mapa ocupa todo espaço restante -->
     <div id="mapa-geral"></div>
 
@@ -845,6 +859,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       <div class="acoes-local">
         <a class="btn-gps" id="p-rota" target="_blank" rel="noopener"><i class="ti ti-navigation" aria-hidden="true"></i> Navegar até o local</a>
         <button onclick="centralizarPin()" class="btn-repo"><i class="ti ti-crosshair"></i> Centralizar no mapa</button>
+        <button onclick="corrigirPosicao()" class="btn-repo so-equipe"><i class="ti ti-map-pin" aria-hidden="true"></i> Corrigir posição</button>
       </div>
     </div>
     <div class="panel-sec">
@@ -1169,6 +1184,7 @@ let _unsubEquipe = [];
 async function atualizarSessao(user) {
   _unsubEquipe.forEach(f => f());
   _unsubEquipe = [];
+  fecharMover();
   DEN = {}; NOTAS = {}; _fila = [];
   EQUIPE = false;
   if (user) {
@@ -1285,6 +1301,7 @@ async function migrarDadosAntigos() {
 ════════════════════════════════════════════════════════ */
 let _voltando = false;   // true enquanto o botão Voltar do aparelho restaura uma tela
 function go(name, passo) {
+  fecharMover();
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 's-' + name));
   document.querySelectorAll('.tab-btn').forEach(b => {
     const atual = b.dataset.tela === name;
@@ -1913,15 +1930,18 @@ function marcarLocal(lat, lng, precisao) {
   clearTimeout(gTimer);
   gTimer = setTimeout(() => geocodificar(lat, lng), 800);
 }
+/* Endereço do ponto, ou '' se não achar */
+async function buscarEndereco(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1&accept-language=pt-BR`, { signal: AbortSignal.timeout?.(8000) });
+    const d = await r.json(); const a = d.address || {};
+    return [a.road||a.pedestrian||'',a.house_number||'',a.suburb||a.neighbourhood||'',a.city||a.town||a.village||'',a.state||''].filter(Boolean).join(', ') || d.display_name || '';
+  } catch(_) { return ''; }
+}
 async function geocodificar(lat, lng) {
   const este = gTimer;
   const end  = document.getElementById('inp-end');
-  let texto = '';
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1&accept-language=pt-BR`);
-    const d = await r.json(); const a = d.address || {};
-    texto = [a.road||a.pedestrian||'',a.house_number||'',a.suburb||a.neighbourhood||'',a.city||a.town||a.village||'',a.state||''].filter(Boolean).join(', ') || d.display_name || '';
-  } catch(_) {}
+  const texto = await buscarEndereco(lat, lng);
   if (este !== gTimer) return;               // o pino mudou enquanto a resposta vinha
   end.placeholder = 'Não identificado. Escreva a rua, se souber';
   if (texto && !end.value) end.value = texto; // não apaga o que a pessoa já escreveu
@@ -2078,7 +2098,9 @@ function iniciarMapaGeral() {
     layerG = L.layerGroup().addTo(mG);
 
     /* Tocar e segurar (ou botão direito): oferece denunciar naquele ponto */
+    mG.on('click', e => { if (_mover) moverPara(e.latlng); });
     mG.on('contextmenu', e => {
+      if (_mover) return;
       const btn = document.createElement('button');
       btn.className = 'btn-cta';
       btn.textContent = 'Denunciar neste ponto';
@@ -2126,7 +2148,7 @@ function obterLocUsuario() {
         </div>`, iconSize:[22,22], iconAnchor:[11,11]})
     }).addTo(mG);
     mrkUser.bindPopup(`<div style="padding:8px;font-size:12px;font-family:inherit"><strong>Você está aqui</strong><br><span style="color:#6b6a64;font-size:11px">${lat.toFixed(8)}, ${lng.toFixed(8)}</span></div>`);
-    mG.setView([lat,lng], 15);
+    if (!_mover) mG.setView([lat,lng], 15);
   }, () => {}, {enableHighAccuracy:true, timeout:10000});
 }
 function centralizarUsuario() {
@@ -2218,6 +2240,83 @@ function centralizarPin() {
   fecharPainel();
   go('mapa');
   mG.setView([oc.lat, oc.lng], 18);
+}
+
+/* ── Corrigir a posição (equipe): muda só o local e o endereço; data, fotos e protocolo ficam ── */
+let _mover = null;   // { id, mrk, busca, digitou } enquanto a equipe move o pino
+function corrigirPosicao() {
+  const oc = OCS.find(o => o._docId === _pidDocId);
+  if (!EQUIPE || !oc) return;
+  fecharPainel();
+  go('mapa');
+  mG.closePopup();
+  layerG.remove();                         // só o pino que está sendo movido fica na tela
+  const mrk = L.marker([oc.lat, oc.lng], { icon: criarPin(oc.tipo, oc.status), draggable: true, autoPan: true, alt: 'Local da ocorrência' }).addTo(mG);
+  mrk.on('dragend', () => moverPara(mrk.getLatLng()));
+  _mover = { id: oc._docId, mrk, busca: null, digitou: false };
+  document.getElementById('mover-tit').textContent  = 'Corrigir posição · #' + (oc.protocolo || oc._docId.slice(-6));
+  document.getElementById('mover-dica').textContent = 'Arraste o pino ou toque no ponto certo do mapa.';
+  document.getElementById('mover-end').value = oc.endereco || '';
+  document.getElementById('btn-mover').disabled = false;
+  const cartao = document.getElementById('mover');
+  cartao.hidden = false;
+  document.body.classList.add('modo-mover');
+  mG.invalidateSize();
+  mG.setView([oc.lat, oc.lng], 19, { animate: false });
+  mG.panBy([0, cartao.offsetHeight / 2], { animate: false });   // centro da parte livre do mapa
+}
+function moverPara(p) {
+  const m = _mover;
+  m.mrk.setLatLng(p);
+  const dica = document.getElementById('mover-dica');
+  if (m.digitou) { dica.textContent = 'Posição marcada. Confira o endereço.'; return; }
+  dica.textContent = 'Posição marcada. Buscando o endereço…';
+  const busca = m.busca = (async () => {
+    await new Promise(r => setTimeout(r, 800));
+    if (m.busca !== busca) return;         // o pino mudou de novo
+    const texto = await buscarEndereco(p.lat, p.lng);
+    if (m.busca !== busca || _mover !== m) return;
+    if (texto && !m.digitou) document.getElementById('mover-end').value = texto;
+    dica.textContent = texto ? 'Posição marcada. Confira o endereço.' : 'Posição marcada. Endereço não encontrado: confira o texto abaixo.';
+  })();
+}
+function fecharMover() {
+  if (!_mover) return;
+  _mover.mrk.remove();
+  _mover = null;
+  layerG.addTo(mG);
+  document.getElementById('mover').hidden = true;
+  document.body.classList.remove('modo-mover');
+}
+/* Volta ao painel da ocorrência */
+function terminarMover() {
+  const id = _mover.id;
+  fecharMover();
+  abrirPainel(id, true);
+}
+async function salvarPosicao() {
+  const m = _mover, btn = document.getElementById('btn-mover');
+  if (!FIREBASE_OK || !EQUIPE || !m) return;
+  btn.disabled = true;
+  try {
+    let b; do { b = m.busca; await b; } while (b !== m.busca);   // não grava o endereço antigo no ponto novo
+    if (_mover !== m) return;              // cancelou enquanto o endereço vinha
+    const oc = OCS.find(o => o._docId === m.id);
+    if (!oc) throw new Error('Esta ocorrência não existe mais.');
+    const p = m.mrk.getLatLng();
+    await db.collection(oc.status === 'analise' ? 'fila' : 'ocorrencias').doc(m.id).update({
+      lat: Number(p.lat.toFixed(8)),
+      lng: Number(p.lng.toFixed(8)),
+      endereco: document.getElementById('mover-end').value.trim(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    toast('✓ Posição corrigida');
+    if (_mover === m) terminarMover();
+  } catch(e) {
+    alert('Erro ao corrigir a posição: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 /* ── Salvar edição de status no Firestore ── */

@@ -21,6 +21,8 @@ No Cloudflare ficam as fotos (R2, `ocorrencias-viarias`), uma cópia da lista p�
 ## Aprovação antes de publicar
 A denúncia do público entra em `fila` e só aparece no site depois que a equipe aprova. Com a conta da equipe, o número na aba **Ocorrências** mostra quantas esperam; o filtro **Para aprovar** lista só elas. **Aprovar e publicar** passa a denúncia para `ocorrencias`; **Recusar e apagar** exclui a denúncia, os dados pessoais e as fotos. O que a própria equipe denuncia é publicado direto.
 
+**Corrigir posição**, no painel de uma ocorrência ou denúncia em análise, muda só o local e o endereço; protocolo, data, fotos e situação ficam como estavam.
+
 Não há aviso por e-mail ou no celular: é preciso abrir o site. Quem consulta pelo protocolo não distingue uma denúncia em análise de uma recusada.
 
 ### Avaliação das fotos por IA
