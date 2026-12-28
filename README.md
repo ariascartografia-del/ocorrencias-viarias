@@ -36,6 +36,15 @@ A pergunta feita é se a foto mostra uma via, não se há buraco. Cada foto gast
 ## Leitura do banco
 O público recebe a lista de `/api/ocorrencias`, renovada no máximo uma vez por minuto e só com o que mudou. O que a equipe altera aparece para o público em até um minuto. A equipe logada lê direto do Firestore, em tempo real.
 
+## Visitantes do site
+Com a conta da equipe, a tela **Ocorrências** mostra quantos aparelhos visitaram o site hoje, nos últimos 7 e nos últimos 30 dias, separados em celular e computador. O dia vira à meia-noite de Brasília.
+
+- **Anônimo:** o navegador guarda só a data da última visita e a informa uma vez por dia. O banco guarda apenas totais (tabela `visitas`, em `worker/uso.sql`), sem código de identificação nem endereço de internet.
+- **Não conta:** aparelho que já entrou como equipe, robôs conhecidos, endereços de prévia e navegador que não guarda dados.
+- **É uma estimativa:** a mesma pessoa no celular e no computador conta duas vezes, e quem limpa os dados do navegador ou usa janela anônima conta de novo. Quem quiser inflar o número de propósito consegue.
+
+Mudou `worker/uso.sql`? Antes de publicar, rode `npx wrangler@4.151.1 d1 execute ocorrencias-viarias --remote --file worker/uso.sql`.
+
 ## Zoom na foto
 Na foto ampliada: roda do mouse, pinça no celular, dois toques ou as teclas `+` e `-`, até 8 vezes. Arrastar move a foto. Tocar no fundo, no × ou em Esc fecha.
 

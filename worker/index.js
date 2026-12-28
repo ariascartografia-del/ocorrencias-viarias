@@ -6,6 +6,8 @@
  *   POST /api/envio         recebe as fotos, aplica os limites e devolve o selo
  *   POST /api/apagar-fotos  só a equipe
  *   POST /api/avaliar-fotos só a equipe: a IA do Cloudflare diz se a foto mostra uma via
+ *   POST /api/visita        soma um visitante, sem identificar ninguém
+ *   GET  /api/visitas       só a equipe: visitantes de hoje, de 7 e de 30 dias
  *   GET  /fotos/...         fotos guardadas no R2
  *
  * Selo: sha256(id | fotos | SEGREDO_SELO). As regras do Firestore refazem a conta com o
@@ -37,6 +39,8 @@ export default {
       if (url.pathname === '/api/envio' && req.method === 'POST') return await receber(req, env, url);
       if (url.pathname === '/api/apagar-fotos' && req.method === 'POST') return await apagar(req, env, url);
       if (url.pathname === '/api/avaliar-fotos' && req.method === 'POST') return await avaliar(req, env, url);
+      if (url.pathname === '/api/visita' && req.method === 'POST') return await contarVisita(req, env, url);
+      if (url.pathname === '/api/visitas' && req.method === 'GET') return await visitas(req, env);
       return erro(404, 'Não encontrado.');
     } catch (e) {
       console.error(url.pathname, e.stack || e);
@@ -144,6 +148,48 @@ async function apagar(req, env, url) {
   if (chaves.length) await env.FOTOS.delete(chaves);
   await Promise.all(chaves.map(c => caches.default.delete(`${env.SITE}/${c}`)));
   return json({ apagadas: chaves.length });
+}
+
+/* ── Visitantes ──
+   A página informa só a data da visita anterior daquele navegador. Guardamos quantos vieram
+   em cada dia por intervalo desde a visita anterior (31 = primeira vez ou mais de 30 dias).
+   Assim cada aparelho conta uma vez por período sem ter código: numa janela de dias, vale
+   só a visita cuja anterior caiu antes do começo da janela. */
+const SEM_ANTERIOR = 31;
+const ROBO = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
+const CELULAR = /Mobi|Android|iPhone|iPad/i;
+const hojeBrasilia = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+
+async function contarVisita(req, env, url) {
+  if (!mesmaOrigem(req, url)) return erro(403, 'Envio recusado.');
+  const dia = hojeBrasilia(), navegador = req.headers.get('User-Agent') || '';
+  const { ultima } = await req.json().catch(() => ({})) || {};
+  let intervalo = Math.round((Date.parse(dia) - Date.parse(ultima)) / DIA);
+  if (!(intervalo >= 0 && intervalo < SEM_ANTERIOR)) intervalo = SEM_ANTERIOR;
+  /* Endereços de prévia usam o mesmo banco e não contam */
+  if (intervalo && navegador && !url.hostname.endsWith('.workers.dev') && !ROBO.test(navegador)) {
+    await env.USO.prepare('INSERT INTO visitas (dia, celular, intervalo, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT DO UPDATE SET n = n + 1')
+      .bind(dia, CELULAR.test(navegador) ? 1 : 0, intervalo).run();
+  }
+  return json({ dia });
+}
+
+async function visitas(req, env) {
+  if (!await ehEquipe(req, env)) return erro(403, 'Só a equipe pode ver os visitantes.');
+  const hoje = hojeBrasilia();
+  const [{ results }, { results: [{ desde }] }] = await env.USO.batch([
+    env.USO.prepare("SELECT dia, celular, intervalo, n FROM visitas WHERE dia > date(?1, '-30 days')").bind(hoje),
+    env.USO.prepare('SELECT min(dia) AS desde FROM visitas'),
+  ]);
+  const periodos = [1, 7, 30].map(dias => {
+    const total = [0, 0];
+    for (const v of results) {
+      const posicao = dias - 1 - (Date.parse(hoje) - Date.parse(v.dia)) / DIA;   // 0 = primeiro dia da janela
+      if (posicao >= 0 && v.intervalo > posicao) total[v.celular] += v.n;
+    }
+    return { dias, celular: total[1], computador: total[0] };
+  });
+  return json({ desde, periodos });
 }
 
 /* ── Avaliação por IA ── só orienta a equipe; não aprova nem recusa.
