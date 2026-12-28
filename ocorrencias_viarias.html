@@ -275,6 +275,13 @@ a.btn-gps{text-decoration:none}
 .lightbox>.lightbox-nav:enabled:hover{background:#1DA678}
 .lightbox-nav:disabled{opacity:.35;cursor:default}
 .lightbox-prev{left:14px}.lightbox-next{right:14px}
+.lightbox>button{padding:0}
+.lightbox>button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+/* Tela larga: as setas acompanham a foto em vez de irem para a beirada */
+@media (min-width:768px){
+  .lightbox-nav{position:static;transform:none;flex-shrink:0;width:48px;height:48px;margin:0 16px}
+  .lightbox-img{max-width:calc(100vw - 176px);min-width:240px}
+}
 /* Deixa clicável qualquer foto exibida no sistema */
 .foto-clicavel{cursor:zoom-in!important;transition:opacity .15s}
 .foto-clicavel:hover{opacity:.88}
@@ -940,10 +947,10 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 
 <!-- ══ LIGHTBOX ══ -->
 <div class="lightbox" id="lightbox" onclick="fecharLightbox(event)">
-  <button class="lightbox-close" onclick="fecharLightboxBtn()" aria-label="Fechar">×</button>
-  <button class="lightbox-nav lightbox-prev" id="lb-prev" onclick="navLightbox(-1,event)" aria-label="Anterior">&#8249;</button>
+  <button class="lightbox-close" onclick="fecharLightboxBtn()" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="lightbox-nav lightbox-prev" id="lb-prev" onclick="navLightbox(-1,event)" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
   <img class="lightbox-img" id="lightbox-img" src="" alt="Foto da ocorrência" draggable="false">
-  <button class="lightbox-nav lightbox-next" id="lb-next" onclick="navLightbox(1,event)" aria-label="Próxima">&#8250;</button>
+  <button class="lightbox-nav lightbox-next" id="lb-next" onclick="navLightbox(1,event)" aria-label="Próxima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="lightbox-counter" id="lb-counter"></div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
