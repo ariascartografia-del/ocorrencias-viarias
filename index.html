@@ -743,7 +743,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       <div class="field"><label>Data</label><input id="res-data" type="date"></div>
       <div class="field"><label>Hora</label><input id="res-hora" type="time"></div>
       <div class="field full"><label>Responsável</label>
-        <input id="res-empresa" type="text" list="lista-empresas" maxlength="80" placeholder="Nome da empresa ou equipe">
+        <input id="res-empresa" type="text" list="lista-empresas" autocomplete="empresa-responsavel" maxlength="80" placeholder="Nome da empresa ou equipe">
       </div>
     </div>
   </div>
@@ -884,7 +884,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
       </div>
       <div class="field" style="margin-bottom:10px">
         <label>Empresa responsável</label>
-        <input id="p-sel-empresa" type="text" list="lista-empresas" maxlength="80" placeholder="Nome da empresa ou equipe">
+        <input id="p-sel-empresa" type="text" list="lista-empresas" autocomplete="empresa-responsavel" maxlength="80" placeholder="Nome da empresa ou equipe">
       </div>
       <div class="field" style="margin-bottom:12px">
         <label>Observação</label>
@@ -912,6 +912,7 @@ body.modo-mapa .app-body{flex:1;min-height:0;width:100%;max-width:100%;padding:0
 </aside>
 
 <!-- Sugestões de responsável: nomes já usados em outras ocorrências -->
+<!-- O Chrome ignora autocomplete="off" e sugere os endereços salvos; com um valor que ele não conhece, só mostra esta lista -->
 <datalist id="lista-empresas"></datalist>
 
 <div id="toast"></div>
